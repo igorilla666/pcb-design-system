@@ -54,6 +54,7 @@ class PcbReviewToolTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((target / "tools" / "pcb_design" / "generate_pcb_review.py").is_file())
+            self.assertTrue((target / "tools" / "pcb_design" / "resolve_manufacturer_guidance.py").is_file())
             self.assertTrue((target / "third_party" / "interactive_html_bom" / "LICENSE").is_file())
             self.assertTrue((target / "third_party" / "pcbdraw" / "pcbdraw_renderer.py").is_file())
 

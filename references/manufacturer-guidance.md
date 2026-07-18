@@ -15,6 +15,28 @@ classes, even when the manufacturer publishes no applicable guidance.
 Each record keeps the schematic `component_value` separate from the exact
 manufacturer and MPN used for the official search.
 
+The `search.reference_design` object must say `found` or `not_found`, list the
+manufacturer locations checked and, when found, cite controlled source IDs.
+`not_found` is a mandatory human decision point, never permission for the LLM
+to silently invent a topology. Run:
+
+```text
+python tools/pcb_design/resolve_manufacturer_guidance.py .
+```
+
+The command warns the user and offers exactly two ways forward:
+
+- supply a manufacturer reference design that has first been promoted into the
+  project source ledger and electrical-freeze sources, then review at least one
+  of its recommendations into the component record;
+- explicitly authorize a custom LLM circuit, recording the human approver,
+  approval reference, project-specific constraints and applicable freeze
+  decision IDs.
+
+Choosing neither leaves generation blocked. The framework never selects an
+option or invents an approval for the user. A custom authorization only permits
+synthesis; it does not replace worst-case analysis, ERC, audit or validation.
+
 For each applicable recommendation record its category, exact statement,
 conditions, source, page/figure/table locator and one decision:
 

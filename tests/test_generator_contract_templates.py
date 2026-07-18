@@ -27,7 +27,7 @@ class GeneratorContractTemplateTests(unittest.TestCase):
         self.assertEqual(request["status"], "pending")
         self.assertEqual(audit["format"], "pcb-design-system/electrical-freeze-audit/v3")
         guidance = json.loads((DOCS / "manufacturer-guidance.json").read_text(encoding="utf-8"))
-        self.assertEqual(guidance["format"], "pcb-design-system/manufacturer-guidance/v1")
+        self.assertEqual(guidance["format"], "pcb-design-system/manufacturer-guidance/v2")
         self.assertEqual(audit["status"], "pending")
         self.assertEqual(pcb["format"], "pcb-design-system/pcb-layout/v2")
         self.assertEqual(pcb["status"], "planned")

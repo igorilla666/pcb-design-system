@@ -1,5 +1,10 @@
 # PCB Design System
 
+Version 3.3 adds a mandatory user decision when the manufacturer publishes no
+reference design: supply a controlled design source or explicitly authorize a
+constrained custom LLM circuit. Silent fallback is rejected by the electrical
+freeze gate.
+
 A reusable, Git-backed workflow for designing, reviewing, and releasing KiCad
 PCB projects with AI coding agents. It keeps requirements, decisions, project
 state, validation evidence, and manufacturing releases in the repository instead

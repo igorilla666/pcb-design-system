@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.0 — Explicit choice when no reference design exists
+
+- Every component records whether an official manufacturer reference design was
+  found and where it was searched.
+- When none exists, generation stops until a human either supplies a controlled
+  reference design or explicitly authorizes a custom LLM circuit.
+- Custom authorization is bound to a named human approval, explicit constraints
+  and frozen design decisions; the new resolver records the choice atomically.
+
 ## 3.2.0 — Mandatory manufacturer implementation guidance
 
 - Every schematic component must have a documented official search covering

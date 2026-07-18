@@ -9,3 +9,6 @@ whenever a new failure is found; do not replace it with a chat-only lesson.
 - `electrical-freeze/manufacturer-guidance-defects.json` preserves the false-PASS
   path where component limits existed but official implementation advice and
   project deviations were not mechanically reviewed.
+- `electrical-freeze/reference-design-user-choice-defects.json` prevents silent
+  LLM topology invention when no official reference design was found and rejects
+  unapproved custom designs or user-supplied documents outside controlled sources.

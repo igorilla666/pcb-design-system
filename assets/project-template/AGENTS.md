@@ -43,6 +43,13 @@ every deviation needs a reason, valid worst-case analysis references, verified
 status and validation evidence. `check_electrical_freeze.py` blocks generation
 when any component or recommendation is missing or unresolved.
 
+When the official search finds no manufacturer reference design, stop and warn
+the user. Run `python tools/pcb_design/resolve_manufacturer_guidance.py .` and
+offer the user two explicit choices: provide a controlled reference-design
+source, or authorize a custom LLM circuit with recorded constraints and freeze
+decision IDs. Never select a default or infer approval. Until the choice is
+recorded, schematic generation is forbidden.
+
 Apply schematic changes first. Verify symbol pin, datasheet function, and
 footprint pad as one contract. Store any generator used for authoritative KiCad
 files in this repository; do not rely on agent scratch files.

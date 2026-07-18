@@ -14,3 +14,4 @@ class RegressionFixtureTests(unittest.TestCase):
         self.assertTrue((FIXTURES / "pcb" / "root-uuid.kicad_pcb").is_file())
         self.assertTrue((FIXTURES / "electrical-freeze" / "run003-defects.json").is_file())
         self.assertTrue((FIXTURES / "electrical-freeze" / "manufacturer-guidance-defects.json").is_file())
+        self.assertTrue((FIXTURES / "electrical-freeze" / "reference-design-user-choice-defects.json").is_file())

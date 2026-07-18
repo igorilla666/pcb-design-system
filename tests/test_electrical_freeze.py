@@ -108,6 +108,17 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
                     "official_sources_checked": ["S1"],
                     "scope": sorted(MODULE.GUIDANCE_SEARCH_SCOPE),
                     "outcome": "no_applicable_guidance",
+                    "reference_design": {
+                        "status": "not_found",
+                        "checked_locations": ["Fixture Semiconductor product page and design resources"],
+                    },
+                },
+                "user_resolution": {
+                    "status": "approved", "choice": "authorize_custom_llm_design",
+                    "approved_by": "fixture-owner", "approved_at": "2026-07-18T10:25:00Z",
+                    "approval_kind": "human", "approval_ref": "fixture-approval-custom-1",
+                    "custom_design_constraints": "Use only the connector ratings and the frozen five volt safety requirements.",
+                    "decision_refs": ["DEC-1"],
                 },
                 "recommendations": [], "deviations": [],
                 "no_guidance_reason": "The official connector source contains ratings and pin data but no applicable circuit topology.",
@@ -119,6 +130,10 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
                     "official_sources_checked": ["S1"],
                     "scope": sorted(MODULE.GUIDANCE_SEARCH_SCOPE),
                     "outcome": "guidance_found",
+                    "reference_design": {
+                        "status": "found", "source_refs": ["S1"],
+                        "checked_locations": ["datasheet section 2, typical application"],
+                    },
                 },
                 "recommendations": [{
                     "id": "REC-U1-1", "category": "topology",
@@ -327,6 +342,49 @@ class ElectricalFreezeTests(unittest.TestCase):
             reseal(root, source, freeze, audit)
             report = self.evaluate(root)
         self.assertTrue(any("every required official-source scope" in error for error in report["errors"]))
+
+    def test_missing_reference_design_requires_explicit_human_choice(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            guidance["components"][0].pop("user_resolution")
+            write_json(path, guidance)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("explicit human choice is required" in error for error in report["errors"]))
+
+    def test_custom_llm_choice_needs_constraints_and_valid_decisions(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            resolution = guidance["components"][0]["user_resolution"]
+            resolution["custom_design_constraints"] = "too short"
+            resolution["decision_refs"] = ["DEC-UNKNOWN"]
+            write_json(path, guidance)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("specific constraints" in error for error in report["errors"]))
+        self.assertTrue(any("valid freeze decision_refs" in error for error in report["errors"]))
+
+    def test_provided_reference_design_must_be_a_controlled_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            resolution = guidance["components"][0]["user_resolution"]
+            resolution["choice"] = "provided_reference_design"
+            resolution["provided_source_ref"] = "S-UNKNOWN"
+            resolution.pop("custom_design_constraints")
+            resolution.pop("decision_refs")
+            write_json(path, guidance)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("not a controlled freeze source" in error for error in report["errors"]))
 
     def test_deviation_from_manufacturer_guidance_needs_verified_analysis(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

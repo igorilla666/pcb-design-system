@@ -23,7 +23,7 @@ AUDIT_REQUEST = Path("docs/electrical-freeze-audit-request.json")
 BRIEF_FORMAT = "pcb-design-system/design-brief/v1"
 SOURCE_FORMAT = "pcb-design-system/schematic-source/v3"
 FREEZE_FORMAT = "pcb-design-system/electrical-freeze/v3"
-GUIDANCE_FORMAT = "pcb-design-system/manufacturer-guidance/v1"
+GUIDANCE_FORMAT = "pcb-design-system/manufacturer-guidance/v2"
 AUDIT_REQUEST_FORMAT = "pcb-design-system/electrical-freeze-audit-request/v2"
 AUDIT_FORMAT = "pcb-design-system/electrical-freeze-audit/v3"
 AUDIT_SCOPE = {
@@ -297,6 +297,7 @@ def validate_manufacturer_guidance(
     context: dict[str, Any],
     source_ids: set[str],
     analysis_ids: set[str],
+    decision_ids: set[str],
     errors: list[str],
 ) -> dict[str, dict[str, Any]]:
     """Require an explicit manufacturer-implementation review for every component."""
@@ -314,6 +315,7 @@ def validate_manufacturer_guidance(
             f"(missing={sorted(expected - set(records))}; extra={sorted(set(records) - expected)})"
         )
     for ref, item in records.items():
+        provided_reference_source: str | None = None
         component = context.get("components", {}).get(ref, {})
         if item.get("component_value") != component.get("value"):
             errors.append(f"manufacturer guidance {ref}: component_value must match the schematic")
@@ -333,7 +335,64 @@ def validate_manufacturer_guidance(
         if outcome not in {"guidance_found", "no_applicable_guidance"}:
             errors.append(f"manufacturer guidance {ref}: search outcome is invalid")
 
+        reference_design = search.get("reference_design")
+        if not isinstance(reference_design, dict):
+            errors.append(f"manufacturer guidance {ref}: reference_design search result is required")
+            reference_design = {}
+        reference_status = reference_design.get("status")
+        checked_locations = reference_design.get("checked_locations")
+        if not texts(checked_locations):
+            errors.append(f"manufacturer guidance {ref}: reference_design checked_locations are required")
+        if reference_status == "found":
+            reference_sources = reference_design.get("source_refs")
+            if not texts(reference_sources) or not set(reference_sources) <= source_ids:
+                errors.append(f"manufacturer guidance {ref}: found reference design needs valid source_refs")
+            if item.get("user_resolution") not in (None, {}):
+                errors.append(f"manufacturer guidance {ref}: user_resolution is only allowed when no reference design was found")
+        elif reference_status == "not_found":
+            resolution = item.get("user_resolution")
+            if not isinstance(resolution, dict):
+                errors.append(
+                    f"manufacturer guidance {ref}: no reference design found; explicit human choice is required"
+                )
+                resolution = {}
+            if resolution.get("status") != "approved" or resolution.get("approval_kind") != "human":
+                errors.append(f"manufacturer guidance {ref}: reference-design choice needs explicit human approval")
+            if not text(resolution.get("approved_by")) or not timestamp(resolution.get("approved_at")):
+                errors.append(f"manufacturer guidance {ref}: reference-design choice needs approver and timestamp")
+            if not text(resolution.get("approval_ref")):
+                errors.append(f"manufacturer guidance {ref}: reference-design choice needs approval_ref")
+            choice = resolution.get("choice")
+            if choice == "provided_reference_design":
+                provided = resolution.get("provided_source_ref")
+                if provided not in source_ids:
+                    errors.append(f"manufacturer guidance {ref}: provided reference design is not a controlled freeze source")
+                elif provided not in set(checked or []):
+                    errors.append(f"manufacturer guidance {ref}: provided reference design must be included in official_sources_checked")
+                else:
+                    provided_reference_source = str(provided)
+            elif choice == "authorize_custom_llm_design":
+                constraints = resolution.get("custom_design_constraints")
+                decisions = resolution.get("decision_refs")
+                if not text(constraints) or len(str(constraints).strip()) < 30:
+                    errors.append(f"manufacturer guidance {ref}: custom LLM design needs specific constraints")
+                if not texts(decisions) or not set(decisions) <= decision_ids:
+                    errors.append(f"manufacturer guidance {ref}: custom LLM design needs valid freeze decision_refs")
+            else:
+                errors.append(
+                    f"manufacturer guidance {ref}: choose provided_reference_design or authorize_custom_llm_design"
+                )
+        else:
+            errors.append(f"manufacturer guidance {ref}: reference_design status must be found or not_found")
+
         recommendations = unique_map(objects(item.get("recommendations")), "id", f"manufacturer guidance {ref} recommendation", errors)
+        if provided_reference_source and not any(
+            recommendation.get("source_ref") == provided_reference_source
+            for recommendation in recommendations.values()
+        ):
+            errors.append(
+                f"manufacturer guidance {ref}: supplied reference design must be reviewed into a recommendation"
+            )
         if outcome == "guidance_found" and not recommendations:
             errors.append(f"manufacturer guidance {ref}: guidance_found needs recommendations")
         if outcome == "no_applicable_guidance":
@@ -581,7 +640,7 @@ def validate_freeze(
             errors.append(f"analysis {analysis_id}: covers unknown components")
 
     guidance_records = validate_manufacturer_guidance(
-        guidance, context, source_ids, set(analyses), errors
+        guidance, context, source_ids, set(analyses), set(decisions), errors
     )
 
     for name, net in context["nets"].items():

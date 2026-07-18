@@ -1,0 +1,16 @@
+{
+  "fixture": "reference-design-user-choice-defects",
+  "version": 1,
+  "blocked_false_passes": [
+    "missing reference-design search result",
+    "silent custom LLM design after no reference design was found",
+    "custom design without explicit human approval and frozen constraints",
+    "reference design supplied from an uncontrolled source"
+  ],
+  "tests": [
+    "test_missing_reference_design_requires_explicit_human_choice",
+    "test_custom_llm_choice_needs_constraints_and_valid_decisions",
+    "test_provided_reference_design_must_be_a_controlled_source",
+    "test_unknown_reference_source_is_rejected_atomically"
+  ]
+}

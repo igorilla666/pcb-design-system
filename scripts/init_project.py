@@ -22,6 +22,7 @@ PROJECT_TOOL_NAMES = (
     "check_kicad.py",
     "check_dependency_policy.py",
     "check_electrical_freeze.py",
+    "resolve_manufacturer_guidance.py",
     "prepare_electrical_audit.py",
     "run_independent_audit.py",
     "seal_electrical_audit.py",

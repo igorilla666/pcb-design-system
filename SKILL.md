@@ -75,6 +75,11 @@ Before a meaningful change:
    guidance for every component. Record adopted guidance and every verified
    deviation in `docs/manufacturer-guidance.json`. A documented official search
    with no applicable result is allowed; skipping the search is not.
+   If no official manufacturer reference design is found, stop and warn the
+   user. Run `resolve_manufacturer_guidance.py`: the user must either provide a
+   controlled reference-design source or explicitly authorize a custom LLM
+   circuit with constraints and frozen decision references. Never choose a
+   default or infer consent.
 
 For a new schematic or generator, place or generate one representative symbol,
 then immediately run `python tools/pcb_design/check_kicad.py . --stage format`.
@@ -83,7 +88,7 @@ file. Do not add further symbols, wiring, or generated circuitry until it passes
 
 Before the first generated KiCad write, freeze the approved human request and
 clarifications in `docs/design-brief.json`. Complete `docs/schematic-source.json`
-v3, `docs/manufacturer-guidance.json` v1 and `docs/electrical-freeze.json` v3
+v3, `docs/manufacturer-guidance.json` v2 and `docs/electrical-freeze.json` v3
 with repository-local hashed sources and
 machine-checkable limits. Create the audit request, then use
 `run_independent_audit.py` with a genuinely separate process/task or seal a
