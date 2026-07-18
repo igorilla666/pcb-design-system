@@ -1,5 +1,15 @@
 # Registro modifiche
 
+## 3.2.0 — Guida di implementazione del produttore obbligatoria
+
+- Ogni componente dello schema richiede una ricerca ufficiale documentata fra
+  applicazioni del datasheet, reference design, application note e layout.
+- Le raccomandazioni applicabili sono adottate, dichiarate non applicabili o
+  modificate con analisi worst-case verificata ed evidenza di validazione.
+- La guida è legata tramite hash a freeze, richiesta di audit e audit
+  indipendente; coperture mancanti, deviazioni aperte o modifiche successive
+  bloccano la generazione.
+
 ## 3.0.0 — Sintesi dello schema legata alle evidenze
 
 - Il brief umano approvato diventa un input con hash; requisiti e stati del

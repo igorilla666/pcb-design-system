@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.0 — Mandatory manufacturer implementation guidance
+
+- Every schematic component must have a documented official search covering
+  datasheet applications, reference designs, application notes and layout.
+- Applicable recommendations are explicitly adopted, rejected as inapplicable,
+  or deviated from with verified worst-case analysis and validation evidence.
+- Manufacturer guidance is hash-bound into freeze, audit request and independent
+  audit; missing coverage, unresolved deviations or later edits block generation.
+
 ## 3.1.0 — Persistent reviewed component evidence
 
 - Reviewed project component records can be ingested atomically into the

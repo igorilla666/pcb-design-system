@@ -1,0 +1,19 @@
+{
+  "fixture": "manufacturer-guidance-defects",
+  "source": "Run 004 process review: component limits were extracted without a mandatory implementation-guidance record",
+  "expected_result": "generation_blocked",
+  "defects": [
+    "missing manufacturer-guidance file",
+    "schematic component omitted from the guidance inventory",
+    "official search does not cover reference designs",
+    "deviation lacks verified worst-case analysis",
+    "manufacturer guidance changed after audit"
+  ],
+  "tests": [
+    "test_missing_manufacturer_guidance_blocks_generation",
+    "test_every_component_needs_manufacturer_guidance_review",
+    "test_manufacturer_search_must_cover_all_official_guidance_types",
+    "test_deviation_from_manufacturer_guidance_needs_verified_analysis",
+    "test_editing_guidance_after_audit_invalidates_authorization"
+  ]
+}

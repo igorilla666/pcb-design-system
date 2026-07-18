@@ -70,6 +70,11 @@ Before a meaningful change:
 7. Read `docs/tooling-manifest.json`. Only its approved scripts may affect
    authoritative hardware. Historical or diagnostic scripts are quarantined
    until reviewed, tested, and promoted under `tools/pcb_design/`.
+8. Before inventing a topology, review the manufacturer's official typical or
+   recommended application, reference designs, application notes and layout
+   guidance for every component. Record adopted guidance and every verified
+   deviation in `docs/manufacturer-guidance.json`. A documented official search
+   with no applicable result is allowed; skipping the search is not.
 
 For a new schematic or generator, place or generate one representative symbol,
 then immediately run `python tools/pcb_design/check_kicad.py . --stage format`.
@@ -78,7 +83,8 @@ file. Do not add further symbols, wiring, or generated circuitry until it passes
 
 Before the first generated KiCad write, freeze the approved human request and
 clarifications in `docs/design-brief.json`. Complete `docs/schematic-source.json`
-v3 and `docs/electrical-freeze.json` v2 with repository-local hashed sources and
+v3, `docs/manufacturer-guidance.json` v1 and `docs/electrical-freeze.json` v3
+with repository-local hashed sources and
 machine-checkable limits. Create the audit request, then use
 `run_independent_audit.py` with a genuinely separate process/task or seal a
 separate human audit transcript. Run `check_electrical_freeze.py .`; generation
@@ -116,6 +122,10 @@ During the change:
   as selections: both prevent repeated PDF analysis. On later runs, query the
   record first and reopen only the cited cached pages when a new condition must
   be checked.
+- `check_electrical_freeze.py` requires manufacturer-guidance coverage exactly
+  matching the schematic component inventory. Adopt official implementation
+  advice where its conditions match. A deviation must cite a worst-case analysis
+  and validation evidence; unresolved deviations block generation.
 - Do not treat zero ERC/DRC errors as functional proof.
 - Never generate, accept, or release a KiCad file with an undeclared or
   mismatched toolchain version. The applicable KiCad CLI must parse it and its
@@ -206,6 +216,8 @@ Use [`references/pcb-constraints.md`](references/pcb-constraints.md) for the
 modular, memory-efficient pre-placement constraint gate.
 Use [`references/testing.md`](references/testing.md) when maintaining the
 framework; run the applicable structured suite before committing a change.
+Use [`references/manufacturer-guidance.md`](references/manufacturer-guidance.md)
+for the mandatory official-implementation search, adoption and deviation gate.
 Use [`references/component-catalog.md`](references/component-catalog.md) for
 public updates, personal records, compact queries, and project promotion.
 Use [`references/pcb-visual-review.md`](references/pcb-visual-review.md) for the

@@ -1,5 +1,5 @@
 {
-  "format": "pcb-design-system/electrical-freeze/v2",
+  "format": "pcb-design-system/electrical-freeze/v3",
   "status": "draft",
   "created_by": null,
   "synthesis_run_id": null,
@@ -7,6 +7,8 @@
   "design_brief_sha256": null,
   "schematic_source": "docs/schematic-source.json",
   "schematic_source_sha256": null,
+  "manufacturer_guidance": "docs/manufacturer-guidance.json",
+  "manufacturer_guidance_sha256": null,
   "human_summary": null,
   "sources": [],
   "requirements": [],

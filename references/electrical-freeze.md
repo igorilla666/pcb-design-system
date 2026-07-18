@@ -12,8 +12,15 @@ answer. Approval is forbidden while `open_questions` is not empty.
 ## 2. Produce the electrical synthesis records
 
 `docs/schematic-source.json` v3 is the exact component, pin, footprint, net and
-no-connect contract. `docs/electrical-freeze.json` v2 binds to the brief and
-source hashes. It must cover every approved requirement and scenario exactly.
+no-connect contract. `docs/electrical-freeze.json` v3 binds to the brief,
+schematic source and manufacturer-guidance hashes. It must cover every approved
+requirement and scenario exactly.
+
+Before freezing, complete `docs/manufacturer-guidance.json`. For every component
+it records the official datasheet-application, reference-design, application-
+note and layout search; adopted recommendations; and verified deviations. A
+documented no-result is valid, but a missing search is not. See
+[`manufacturer-guidance.md`](manufacturer-guidance.md).
 
 Every datasheet or catalog record used for pinout or a guaranteed limit is first
 promoted inside the repository. The freeze records its path, manufacturer,
@@ -54,7 +61,8 @@ python tools/pcb_design/seal_electrical_audit.py . AUDIT_DRAFT.json AUDIT_TRANSC
 ```
 
 Identity, run and context must differ from synthesis. Changing the brief,
-source, freeze, request or transcript invalidates authorization immediately.
+source, manufacturer guidance, freeze, request or transcript invalidates
+authorization immediately.
 
 ## 4. Check authorization
 

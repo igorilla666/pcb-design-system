@@ -17,17 +17,21 @@ from typing import Any
 
 BRIEF = Path("docs/design-brief.json")
 FREEZE = Path("docs/electrical-freeze.json")
+MANUFACTURER_GUIDANCE = Path("docs/manufacturer-guidance.json")
 AUDIT = Path("docs/electrical-freeze-audit.json")
 AUDIT_REQUEST = Path("docs/electrical-freeze-audit-request.json")
 BRIEF_FORMAT = "pcb-design-system/design-brief/v1"
 SOURCE_FORMAT = "pcb-design-system/schematic-source/v3"
-FREEZE_FORMAT = "pcb-design-system/electrical-freeze/v2"
-AUDIT_REQUEST_FORMAT = "pcb-design-system/electrical-freeze-audit-request/v1"
-AUDIT_FORMAT = "pcb-design-system/electrical-freeze-audit/v2"
+FREEZE_FORMAT = "pcb-design-system/electrical-freeze/v3"
+GUIDANCE_FORMAT = "pcb-design-system/manufacturer-guidance/v1"
+AUDIT_REQUEST_FORMAT = "pcb-design-system/electrical-freeze-audit-request/v2"
+AUDIT_FORMAT = "pcb-design-system/electrical-freeze-audit/v3"
 AUDIT_SCOPE = {
     "component_pin_footprint", "net_continuity", "power_network", "stress",
-    "operating_states", "safe_states", "source_limits", "generator_completeness",
+    "operating_states", "safe_states", "source_limits", "manufacturer_guidance",
+    "generator_completeness",
 }
+GUIDANCE_SEARCH_SCOPE = {"datasheet", "reference_designs", "application_notes", "layout_guidance"}
 ANALYSIS_KINDS = {
     "power_network", "current_budget", "voltage_threshold", "timing", "energy",
     "thermal", "signal_level", "stability", "stress",
@@ -288,10 +292,107 @@ def validate_source(source: dict[str, Any], errors: list[str]) -> dict[str, Any]
     }
 
 
+def validate_manufacturer_guidance(
+    guidance: dict[str, Any],
+    context: dict[str, Any],
+    source_ids: set[str],
+    analysis_ids: set[str],
+    errors: list[str],
+) -> dict[str, dict[str, Any]]:
+    """Require an explicit manufacturer-implementation review for every component."""
+    if guidance.get("format") != GUIDANCE_FORMAT:
+        errors.append(f"manufacturer guidance format must be {GUIDANCE_FORMAT}")
+    if guidance.get("status") != "reviewed":
+        errors.append("manufacturer guidance status must be reviewed")
+    if not text(guidance.get("reviewed_by")) or not timestamp(guidance.get("reviewed_at")):
+        errors.append("manufacturer guidance needs reviewed_by and a timezone-aware reviewed_at")
+    records = unique_map(objects(guidance.get("components")), "ref", "manufacturer guidance component", errors)
+    expected = set(context.get("components", {}))
+    if set(records) != expected:
+        errors.append(
+            "manufacturer guidance/component inventory is not bijective "
+            f"(missing={sorted(expected - set(records))}; extra={sorted(set(records) - expected)})"
+        )
+    for ref, item in records.items():
+        component = context.get("components", {}).get(ref, {})
+        if item.get("component_value") != component.get("value"):
+            errors.append(f"manufacturer guidance {ref}: component_value must match the schematic")
+        if not text(item.get("manufacturer")) or not text(item.get("mpn")):
+            errors.append(f"manufacturer guidance {ref}: exact manufacturer and mpn are required")
+        search = item.get("search")
+        if not isinstance(search, dict):
+            errors.append(f"manufacturer guidance {ref}: search record is required")
+            search = {}
+        checked = search.get("official_sources_checked")
+        if not texts(checked) or not set(checked) <= source_ids:
+            errors.append(f"manufacturer guidance {ref}: official_sources_checked are missing or unknown")
+        scope = search.get("scope")
+        if not texts(scope) or set(scope) != GUIDANCE_SEARCH_SCOPE or len(scope) != len(GUIDANCE_SEARCH_SCOPE):
+            errors.append(f"manufacturer guidance {ref}: search must cover every required official-source scope")
+        outcome = search.get("outcome")
+        if outcome not in {"guidance_found", "no_applicable_guidance"}:
+            errors.append(f"manufacturer guidance {ref}: search outcome is invalid")
+
+        recommendations = unique_map(objects(item.get("recommendations")), "id", f"manufacturer guidance {ref} recommendation", errors)
+        if outcome == "guidance_found" and not recommendations:
+            errors.append(f"manufacturer guidance {ref}: guidance_found needs recommendations")
+        if outcome == "no_applicable_guidance":
+            reason = item.get("no_guidance_reason")
+            if recommendations or not text(reason) or len(str(reason).strip()) < 30:
+                errors.append(
+                    f"manufacturer guidance {ref}: no_applicable_guidance needs no recommendations and a specific reason"
+                )
+
+        deviations = unique_map(objects(item.get("deviations")), "id", f"manufacturer guidance {ref} deviation", errors)
+        deviation_by_recommendation: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for deviation in deviations.values():
+            recommendation_ref = deviation.get("recommendation_ref")
+            deviation_by_recommendation[str(recommendation_ref)].append(deviation)
+            if recommendation_ref not in recommendations:
+                errors.append(f"manufacturer guidance {ref}: deviation references an unknown recommendation")
+            if not text(deviation.get("change")) or not text(deviation.get("reason")):
+                errors.append(f"manufacturer guidance {ref}: deviation needs change and reason")
+            analysis_refs = deviation.get("analysis_refs")
+            if not texts(analysis_refs) or not set(analysis_refs) <= analysis_ids:
+                errors.append(f"manufacturer guidance {ref}: deviation needs valid worst-case analysis_refs")
+            if deviation.get("status") != "verified" or not text(deviation.get("validation_evidence")):
+                errors.append(f"manufacturer guidance {ref}: deviation must be verified with validation evidence")
+
+        for recommendation_id, recommendation in recommendations.items():
+            if recommendation.get("category") not in {
+                "topology", "external_components", "protection", "startup_shutdown",
+                "stability", "thermal", "layout", "test",
+            }:
+                errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: invalid category")
+            if not text(recommendation.get("statement")) or not text(recommendation.get("conditions")):
+                errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: statement and conditions are required")
+            if recommendation.get("source_ref") not in source_ids or not text(recommendation.get("locator")):
+                errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: source and locator are required")
+            decision = recommendation.get("decision")
+            if decision == "adopted":
+                if not text(recommendation.get("implementation_note")):
+                    errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: adopted guidance needs implementation_note")
+                if deviation_by_recommendation.get(recommendation_id):
+                    errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: adopted guidance cannot have a deviation")
+            elif decision == "deviated":
+                if len(deviation_by_recommendation.get(recommendation_id, [])) != 1:
+                    errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: deviated guidance needs exactly one verified deviation")
+            elif decision == "not_applicable":
+                reason = recommendation.get("not_applicable_reason")
+                if not text(reason) or len(str(reason).strip()) < 20:
+                    errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: not_applicable needs a reason")
+                if deviation_by_recommendation.get(recommendation_id):
+                    errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: not_applicable cannot have a deviation")
+            else:
+                errors.append(f"manufacturer guidance {ref} recommendation {recommendation_id}: decision must be adopted, deviated or not_applicable")
+    return records
+
+
 def validate_freeze(
     root: Path,
     freeze: dict[str, Any],
     source: dict[str, Any],
+    guidance: dict[str, Any],
     context: dict[str, Any],
     brief_context: dict[str, Any],
     errors: list[str],
@@ -316,6 +417,16 @@ def validate_freeze(
     source_path = safe_project_path(root, freeze.get("schematic_source"), "schematic_source", errors)
     if source_path and source_path.is_file() and freeze.get("schematic_source_sha256") != sha256(source_path):
         errors.append("schematic_source_sha256 is stale or incorrect")
+    guidance_path = safe_project_path(
+        root, freeze.get("manufacturer_guidance"), "manufacturer_guidance", errors
+    )
+    if guidance_path and guidance_path != (root / MANUFACTURER_GUIDANCE).resolve():
+        errors.append(f"manufacturer_guidance must be {MANUFACTURER_GUIDANCE.as_posix()}")
+    if (
+        guidance_path and guidance_path.is_file()
+        and freeze.get("manufacturer_guidance_sha256") != sha256(guidance_path)
+    ):
+        errors.append("manufacturer_guidance_sha256 is stale or incorrect")
     output_path = safe_project_path(root, source.get("output"), "schematic source output", errors)
     if output_path and output_path.suffix != ".kicad_sch":
         errors.append("schematic source output must remain a .kicad_sch path")
@@ -469,6 +580,10 @@ def validate_freeze(
         if not set(coverage.get("components", [])) <= set(context["components"]):
             errors.append(f"analysis {analysis_id}: covers unknown components")
 
+    guidance_records = validate_manufacturer_guidance(
+        guidance, context, source_ids, set(analyses), errors
+    )
+
     for name, net in context["nets"].items():
         refs = net.get("analysis_refs", [])
         if net.get("critical") is True and not set(refs) <= set(analyses):
@@ -601,7 +716,11 @@ def validate_freeze(
             errors.append(f"assumption {index}: unresolved/blocking assumption prevents freeze")
     if freeze.get("open_questions") != []:
         errors.append("open_questions must be an explicit empty list")
-    return {"sources": sources, "requirements": requirements, "decisions": decisions, "analyses": analyses, "domains": domains, "states": states}
+    return {
+        "sources": sources, "requirements": requirements, "decisions": decisions,
+        "analyses": analyses, "domains": domains, "states": states,
+        "manufacturer_guidance": guidance_records,
+    }
 
 
 def validate_audit_request(
@@ -610,10 +729,11 @@ def validate_audit_request(
     freeze: dict[str, Any],
     brief_path: Path | None,
     source_path: Path | None,
+    guidance_path: Path | None,
     errors: list[str],
 ) -> None:
     if request.get("format") != AUDIT_REQUEST_FORMAT or request.get("status") != "ready":
-        errors.append("audit request must use the v1 format with ready status")
+        errors.append("audit request must use the current format with ready status")
     for field in ("request_id", "created_at", "requested_by", "synthesis_run_id"):
         if not text(request.get(field)):
             errors.append(f"audit request needs {field}")
@@ -624,6 +744,7 @@ def validate_audit_request(
     expected_hashes = {
         "design_brief_sha256": sha256(brief_path) if brief_path and brief_path.is_file() else None,
         "schematic_source_sha256": sha256(source_path) if source_path and source_path.is_file() else None,
+        "manufacturer_guidance_sha256": sha256(guidance_path) if guidance_path and guidance_path.is_file() else None,
         "freeze_sha256": sha256(root / FREEZE) if (root / FREEZE).is_file() else None,
     }
     for key, expected in expected_hashes.items():
@@ -641,6 +762,7 @@ def validate_audit(
     freeze: dict[str, Any],
     brief_path: Path | None,
     source_path: Path | None,
+    guidance_path: Path | None,
     errors: list[str],
 ) -> None:
     if audit.get("format") != AUDIT_FORMAT or audit.get("status") != "passed" or audit.get("verdict") != "pass":
@@ -651,6 +773,8 @@ def validate_audit(
         errors.append("independent audit design_brief_sha256 is stale or incorrect")
     if source_path and source_path.is_file() and audit.get("schematic_source_sha256") != sha256(source_path):
         errors.append("independent audit schematic_source_sha256 is stale or incorrect")
+    if guidance_path and guidance_path.is_file() and audit.get("manufacturer_guidance_sha256") != sha256(guidance_path):
+        errors.append("independent audit manufacturer_guidance_sha256 is stale or incorrect")
     request_path = root / AUDIT_REQUEST
     if not request_path.is_file() or audit.get("audit_request_sha256") != sha256(request_path):
         errors.append("independent audit request hash is missing, stale or incorrect")
@@ -715,9 +839,10 @@ def validate_audit(
     required_reviewed = {
         BRIEF.as_posix(), AUDIT_REQUEST.as_posix(), FREEZE.as_posix(),
         str(freeze.get("schematic_source", "")).replace("\\", "/"),
+        str(freeze.get("manufacturer_guidance", "")).replace("\\", "/"),
     }
     if not required_reviewed <= reviewed:
-        errors.append("audit reviewed_files must include the freeze and schematic source")
+        errors.append("audit reviewed_files must include brief, freeze, schematic source and manufacturer guidance")
 
 
 def evaluate(
@@ -736,28 +861,34 @@ def evaluate(
     freeze = load_object(freeze_path, errors, str(FREEZE))
     source_path = safe_project_path(root, freeze.get("schematic_source"), "schematic_source", errors) if freeze else None
     source = load_object(source_path, errors, "schematic source") if source_path else {}
+    guidance_path = safe_project_path(
+        root, freeze.get("manufacturer_guidance"), "manufacturer_guidance", errors
+    ) if freeze else None
+    guidance = load_object(guidance_path, errors, "manufacturer guidance") if guidance_path else {}
     context = validate_source(source, errors)
-    counts = validate_freeze(root, freeze, source, context, brief_context, errors)
+    counts = validate_freeze(root, freeze, source, guidance, context, brief_context, errors)
     if require_audit:
         request_path = root / AUDIT_REQUEST
         request = load_object(request_path, errors, str(AUDIT_REQUEST))
         if freeze_path.is_file():
-            validate_audit_request(root, request, freeze, brief_path, source_path, errors)
+            validate_audit_request(root, request, freeze, brief_path, source_path, guidance_path, errors)
         audit = load_object(audit_path, errors, str(AUDIT))
         if freeze_path.is_file():
-            validate_audit(root, audit, request, freeze, brief_path, source_path, errors)
+            validate_audit(root, audit, request, freeze, brief_path, source_path, guidance_path, errors)
     report = {
-        "format": "pcb-design-system/electrical-freeze-check/v1",
+        "format": "pcb-design-system/electrical-freeze-check/v2",
         "status": "pass" if not errors else "fail",
         "generation_authorized": require_audit and not errors,
         "pre_audit_valid": not errors,
         "design_brief_sha256": sha256(brief_path) if brief_path.is_file() else None,
         "freeze_sha256": sha256(freeze_path) if freeze_path.is_file() else None,
         "schematic_source_sha256": sha256(source_path) if source_path and source_path.is_file() else None,
+        "manufacturer_guidance_sha256": sha256(guidance_path) if guidance_path and guidance_path.is_file() else None,
         "counts": {
             "components": len(context.get("components", {})), "nets": len(context.get("nets", {})),
             "requirements": len(counts.get("requirements", {})), "analyses": len(counts.get("analyses", {})),
             "power_domains": len(counts.get("domains", {})), "operating_states": len(counts.get("states", {})),
+            "manufacturer_guidance": len(counts.get("manufacturer_guidance", {})),
         },
         "errors": errors,
     }

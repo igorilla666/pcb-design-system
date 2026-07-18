@@ -35,6 +35,14 @@ record to `docs/component-catalog/recovered.json` and run
 The review is not complete until this succeeds. Retain rejected candidates too,
 so a later run does not repeat the same full-PDF analysis.
 
+Before selecting or inventing a circuit topology, inspect the manufacturer's
+official typical/recommended application, reference designs, application notes
+and layout guidance for every component. Record the complete search in
+`docs/manufacturer-guidance.json`. Adopt applicable recommendations by default;
+every deviation needs a reason, valid worst-case analysis references, verified
+status and validation evidence. `check_electrical_freeze.py` blocks generation
+when any component or recommendation is missing or unresolved.
+
 Apply schematic changes first. Verify symbol pin, datasheet function, and
 footprint pad as one contract. Store any generator used for authoritative KiCad
 files in this repository; do not rely on agent scratch files.
@@ -99,7 +107,8 @@ Required gates:
 - `check_electrical_freeze.py` must pass, including its independent audit, before
   any KiCad generation. It checks brief traceability, exact pin/net bijection,
   numeric power/current/stress limits, scenario coverage, hashed sources,
-  separate audit evidence and live record hashes.
+  manufacturer implementation guidance, separate audit evidence and live record
+  hashes. It rejects incomplete official searches and unverified deviations.
 - `check_schematic_source_parity.py` must pass after generated output; it proves
   that KiCad contains exactly the frozen components, identities, nets and pins.
 - `check_pcb_constraints.py . --require-placement-ready` must pass before any

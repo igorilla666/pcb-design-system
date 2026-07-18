@@ -95,6 +95,43 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         ],
     }
     write_json(docs / "schematic-source.json", source)
+    guidance = {
+        "format": MODULE.GUIDANCE_FORMAT,
+        "status": "reviewed",
+        "reviewed_by": "synth-agent",
+        "reviewed_at": "2026-07-18T10:30:00Z",
+        "components": [
+            {
+                "ref": "J1", "component_value": "POWER",
+                "manufacturer": "Fixture Semiconductor", "mpn": "FX-POWER",
+                "search": {
+                    "official_sources_checked": ["S1"],
+                    "scope": sorted(MODULE.GUIDANCE_SEARCH_SCOPE),
+                    "outcome": "no_applicable_guidance",
+                },
+                "recommendations": [], "deviations": [],
+                "no_guidance_reason": "The official connector source contains ratings and pin data but no applicable circuit topology.",
+            },
+            {
+                "ref": "U1", "component_value": "LOAD",
+                "manufacturer": "Fixture Semiconductor", "mpn": "FX-LOAD",
+                "search": {
+                    "official_sources_checked": ["S1"],
+                    "scope": sorted(MODULE.GUIDANCE_SEARCH_SCOPE),
+                    "outcome": "guidance_found",
+                },
+                "recommendations": [{
+                    "id": "REC-U1-1", "category": "topology",
+                    "statement": "Use a bounded five volt source and a common return.",
+                    "conditions": "Fixture load operated over its full rated temperature range.",
+                    "source_ref": "S1", "locator": "datasheet section 2, typical application",
+                    "decision": "adopted", "implementation_note": "The frozen VDD/GND topology follows the official application.",
+                }],
+                "deviations": [],
+            },
+        ],
+    }
+    write_json(docs / "manufacturer-guidance.json", guidance)
     analysis = lambda identifier, kind: {
         "id": identifier, "kind": kind, "status": "pass", "expression": "V / R",
         "inputs": [{
@@ -118,6 +155,8 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "design_brief_sha256": digest(docs / "design-brief.json"),
         "schematic_source": "docs/schematic-source.json",
         "schematic_source_sha256": digest(docs / "schematic-source.json"),
+        "manufacturer_guidance": "docs/manufacturer-guidance.json",
+        "manufacturer_guidance_sha256": digest(docs / "manufacturer-guidance.json"),
         "human_summary": "A controlled five volt source powers one bounded load with a defined safe disabled state.",
         "sources": [{
             "id": "S1", "dependency_id": "SRC-1", "locator": "datasheet section 1",
@@ -158,6 +197,7 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "created_at": "2026-07-18T11:00:00Z", "requested_by": "synth-agent",
         "synthesis_run_id": "synthesis-001", "design_brief_sha256": digest(docs / "design-brief.json"),
         "schematic_source_sha256": digest(docs / "schematic-source.json"),
+        "manufacturer_guidance_sha256": digest(docs / "manufacturer-guidance.json"),
         "freeze_sha256": digest(docs / "electrical-freeze.json"),
         "required_scope": sorted(MODULE.AUDIT_SCOPE), "instructions": "Try to falsify all required claims.",
     }
@@ -180,6 +220,7 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "design_brief_sha256": digest(docs / "design-brief.json"),
         "freeze_sha256": digest(docs / "electrical-freeze.json"),
         "schematic_source_sha256": digest(docs / "schematic-source.json"),
+        "manufacturer_guidance_sha256": digest(docs / "manufacturer-guidance.json"),
         "audited_at": "2026-07-18T12:00:00Z",
         "auditor": {
             "id": "audit-agent", "audit_run_id": "audit-002", "context_id": "context-002", "kind": "agent",
@@ -201,6 +242,7 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "reviewed_files": [
             "docs/design-brief.json", "docs/electrical-freeze-audit-request.json",
             "docs/electrical-freeze.json", "docs/schematic-source.json",
+            "docs/manufacturer-guidance.json",
         ],
     }
     write_json(docs / "electrical-freeze-audit.json", audit)
@@ -212,17 +254,20 @@ def reseal(root: Path, source: dict, freeze: dict, audit: dict) -> None:
     write_json(docs / "schematic-source.json", source)
     freeze["design_brief_sha256"] = digest(docs / "design-brief.json")
     freeze["schematic_source_sha256"] = digest(docs / "schematic-source.json")
+    freeze["manufacturer_guidance_sha256"] = digest(docs / "manufacturer-guidance.json")
     write_json(docs / "electrical-freeze.json", freeze)
     request_path = docs / "electrical-freeze-audit-request.json"
     request = json.loads(request_path.read_text(encoding="utf-8"))
     request["design_brief_sha256"] = digest(docs / "design-brief.json")
     request["schematic_source_sha256"] = digest(docs / "schematic-source.json")
+    request["manufacturer_guidance_sha256"] = digest(docs / "manufacturer-guidance.json")
     request["freeze_sha256"] = digest(docs / "electrical-freeze.json")
     write_json(request_path, request)
     audit["audit_request_sha256"] = digest(request_path)
     audit["design_brief_sha256"] = digest(docs / "design-brief.json")
     audit["freeze_sha256"] = digest(docs / "electrical-freeze.json")
     audit["schematic_source_sha256"] = digest(docs / "schematic-source.json")
+    audit["manufacturer_guidance_sha256"] = digest(docs / "manufacturer-guidance.json")
     write_json(docs / "electrical-freeze-audit.json", audit)
 
 
@@ -249,6 +294,69 @@ class ElectricalFreezeTests(unittest.TestCase):
             )
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         self.assertIn("GENERATION AUTHORIZED", completed.stdout)
+
+    def test_missing_manufacturer_guidance_blocks_generation(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            valid_records(root)
+            (root / "docs" / "manufacturer-guidance.json").unlink()
+            report = self.evaluate(root)
+        self.assertFalse(report["generation_authorized"])
+        self.assertTrue(any("manufacturer guidance" in error for error in report["errors"]))
+
+    def test_every_component_needs_manufacturer_guidance_review(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            guidance["components"] = [item for item in guidance["components"] if item["ref"] != "U1"]
+            write_json(path, guidance)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("inventory is not bijective" in error and "U1" in error for error in report["errors"]))
+
+    def test_manufacturer_search_must_cover_all_official_guidance_types(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            guidance["components"][1]["search"]["scope"].remove("reference_designs")
+            write_json(path, guidance)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("every required official-source scope" in error for error in report["errors"]))
+
+    def test_deviation_from_manufacturer_guidance_needs_verified_analysis(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            guidance["components"][1]["recommendations"][0]["decision"] = "deviated"
+            guidance["components"][1]["recommendations"][0].pop("implementation_note")
+            guidance["components"][1]["deviations"] = [{
+                "id": "DEV-U1-1", "recommendation_ref": "REC-U1-1",
+                "change": "Use a different return topology", "reason": "Mechanical constraint",
+                "analysis_refs": [], "status": "proposed", "validation_evidence": "not yet tested",
+            }]
+            write_json(path, guidance)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("valid worst-case analysis_refs" in error for error in report["errors"]))
+        self.assertTrue(any("must be verified" in error for error in report["errors"]))
+
+    def test_editing_guidance_after_audit_invalidates_authorization(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            valid_records(root)
+            path = root / "docs" / "manufacturer-guidance.json"
+            guidance = json.loads(path.read_text(encoding="utf-8"))
+            guidance["components"][1]["recommendations"][0]["implementation_note"] += " Changed later."
+            write_json(path, guidance)
+            report = self.evaluate(root)
+        self.assertTrue(any("manufacturer_guidance_sha256" in error for error in report["errors"]))
 
     def test_missing_local_power_rail_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

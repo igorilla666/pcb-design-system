@@ -9,7 +9,10 @@ import json
 import sys
 from pathlib import Path
 
-from check_electrical_freeze import AUDIT, AUDIT_FORMAT, AUDIT_REQUEST, BRIEF, FREEZE, evaluate, sha256
+from check_electrical_freeze import (
+    AUDIT, AUDIT_FORMAT, AUDIT_REQUEST, BRIEF, FREEZE, MANUFACTURER_GUIDANCE,
+    evaluate, sha256,
+)
 
 
 def project_file(root: Path, path: Path, label: str) -> Path:
@@ -50,13 +53,14 @@ def main() -> int:
         "audit_request_sha256": sha256(request_path),
         "design_brief_sha256": sha256(root / BRIEF),
         "schematic_source_sha256": sha256(source),
+        "manufacturer_guidance_sha256": sha256(root / MANUFACTURER_GUIDANCE),
         "freeze_sha256": sha256(freeze_path),
         "audited_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "transcript_path": transcript.relative_to(root).as_posix(),
         "transcript_sha256": sha256(transcript),
         "reviewed_files": [
             BRIEF.as_posix(), AUDIT_REQUEST.as_posix(), FREEZE.as_posix(),
-            Path(freeze["schematic_source"]).as_posix(),
+            Path(freeze["schematic_source"]).as_posix(), MANUFACTURER_GUIDANCE.as_posix(),
         ],
     })
     destination = root / AUDIT
@@ -72,4 +76,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

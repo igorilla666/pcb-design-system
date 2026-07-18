@@ -114,7 +114,9 @@ python tools/pcb_design/check_electrical_freeze.py .
 
 Only `GENERATION AUTHORIZED` permits generation. The gate binds the approved
 human brief, exact pin/net contract, hashed local sources, numeric limits,
-scenario coverage and separate audit transcript. Generate only through
+scenario coverage, manufacturer implementation guidance and a separate audit
+transcript. Official recommended applications are reviewed before topology
+synthesis; every deviation requires verified analysis. Generate only through
 `run_authorized_generator.py`; failed or non-identical KiCad output is rolled
 back. See
 [`references/electrical-freeze.md`](references/electrical-freeze.md).

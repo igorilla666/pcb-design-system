@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from check_electrical_freeze import AUDIT_REQUEST, BRIEF, FREEZE
+from check_electrical_freeze import AUDIT_REQUEST, BRIEF, FREEZE, MANUFACTURER_GUIDANCE
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -70,6 +70,7 @@ def main() -> int:
             "request": request,
             "design_brief": json.loads((root / BRIEF).read_text(encoding="utf-8")),
             "schematic_source": json.loads(source_path.read_text(encoding="utf-8")),
+            "manufacturer_guidance": json.loads((root / MANUFACTURER_GUIDANCE).read_text(encoding="utf-8")),
             "electrical_freeze": freeze,
         }
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
@@ -123,4 +124,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -1,5 +1,5 @@
 {
-  "format": "pcb-design-system/electrical-freeze-audit/v2",
+  "format": "pcb-design-system/electrical-freeze-audit/v3",
   "status": "pending",
   "verdict": "blocked",
   "request_id": null,
@@ -7,6 +7,7 @@
   "design_brief_sha256": null,
   "freeze_sha256": null,
   "schematic_source_sha256": null,
+  "manufacturer_guidance_sha256": null,
   "audited_at": null,
   "auditor": {
     "id": null,

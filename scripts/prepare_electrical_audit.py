@@ -16,6 +16,7 @@ from check_electrical_freeze import (
     AUDIT_SCOPE,
     BRIEF,
     FREEZE,
+    MANUFACTURER_GUIDANCE,
     evaluate_pre_audit,
     sha256,
 )
@@ -45,6 +46,7 @@ def main() -> int:
         "synthesis_run_id": freeze["synthesis_run_id"],
         "design_brief_sha256": sha256(root / BRIEF),
         "schematic_source_sha256": sha256(source),
+        "manufacturer_guidance_sha256": sha256(root / MANUFACTURER_GUIDANCE),
         "freeze_sha256": sha256(freeze_path),
         "required_scope": sorted(AUDIT_SCOPE),
         "instructions": (
@@ -61,4 +63,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -1,5 +1,5 @@
 {
-  "format": "pcb-design-system/electrical-freeze-audit-request/v1",
+  "format": "pcb-design-system/electrical-freeze-audit-request/v2",
   "status": "pending",
   "request_id": null,
   "created_at": null,
@@ -7,6 +7,7 @@
   "synthesis_run_id": null,
   "design_brief_sha256": null,
   "schematic_source_sha256": null,
+  "manufacturer_guidance_sha256": null,
   "freeze_sha256": null,
   "required_scope": [],
   "instructions": null
