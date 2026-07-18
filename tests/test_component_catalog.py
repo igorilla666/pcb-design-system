@@ -45,6 +45,17 @@ def component(identifier: str, mpn: str) -> dict[str, object]:
 
 
 class ComponentCatalogTests(unittest.TestCase):
+    def test_framework_root_supports_project_local_tool_layout(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            tool = project / "tools" / "pcb_design" / "component_catalog.py"
+            tool.parent.mkdir(parents=True)
+            tool.write_text("# fixture\n", encoding="utf-8")
+            bootstrap = project / "component-catalog" / "bootstrap-catalog.json"
+            bootstrap.parent.mkdir()
+            bootstrap.write_text("{}\n", encoding="utf-8")
+            self.assertEqual(CATALOG.framework_root(tool), project)
+
     def build_feed(self, root: Path, records: list[dict[str, object]]) -> tuple[Path, dict[str, object]]:
         feed = root / "feed.json"
         output = root / "published"

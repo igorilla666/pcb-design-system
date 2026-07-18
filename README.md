@@ -77,6 +77,27 @@ powershell -ExecutionPolicy Bypass -File scripts/build_windows_launcher.ps1
 See [`SKILL.md`](SKILL.md) for the workflow and
 [`references/compatibility.md`](references/compatibility.md) for platform paths.
 
+## Environment preflight
+
+Before an agent begins expensive work, run the project-local preflight:
+
+```bash
+python tools/pcb_design/preflight.py .
+```
+
+It proves that Python, the worktree, Git metadata and identity, and the local
+component catalog are usable. Before official online research, require the
+actual source domain; before any KiCad operation, require the declared major:
+
+```bash
+python tools/pcb_design/preflight.py . \
+  --require-network --network-url https://www.microchip.com/ \
+  --require-kicad
+```
+
+The HTTPS probe uses Python itself, so neither `curl` nor `wget` is required.
+Any FAIL blocks that phase before an LLM starts research or generation.
+
 ## Component catalog
 
 The Windows launcher checks for a versioned component catalog on every start,

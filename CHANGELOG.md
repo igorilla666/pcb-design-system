@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased - Fail-fast environment preflight
+
+- New projects include `preflight.py`, which proves Python, worktree, writable
+  Git metadata and identity, and the persistent component catalog before work.
+- Online discovery and KiCad phases can require real HTTPS source access and
+  the exact declared KiCad major; neither `curl` nor `wget` is required.
+- Project-local catalog tools now resolve their bootstrap data correctly from
+  both the framework checkout and initialized-project layouts.
+
 ## 3.3.1 — Pre-synthesis reference-design authorization
 
 - Custom LLM authorization now depends only on the approved human requirements,

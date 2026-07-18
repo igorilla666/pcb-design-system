@@ -18,6 +18,7 @@ from pathlib import Path
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_ROOT = SKILL_ROOT / "assets" / "project-template"
 PROJECT_TOOL_NAMES = (
+    "preflight.py",
     "check_project.py",
     "check_kicad.py",
     "check_dependency_policy.py",

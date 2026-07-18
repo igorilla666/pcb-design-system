@@ -5,14 +5,17 @@ for project state, decisions, risks, tests, or release status.
 
 Before changing hardware:
 
-1. Read `docs/PROJECT_STATE.md` and the latest `docs/PROJECT_LOG.md` entries.
-2. Read applicable ADRs in `docs/decisions/`.
-3. Check `git status` and preserve unrelated changes.
-4. Identify the authoritative schematic, PCB, revision, and production variant.
-5. Close KiCad before editing `.kicad_*` files outside KiCad.
-6. Set `docs/kicad-toolchain.json` to the exact KiCad major version used for
+1. Run `python tools/pcb_design/preflight.py .`. Before online manufacturer
+   discovery add `--require-network` and the required official-domain URL;
+   before KiCad work add `--require-kicad`. A FAIL blocks the phase.
+2. Read `docs/PROJECT_STATE.md` and the latest `docs/PROJECT_LOG.md` entries.
+3. Read applicable ADRs in `docs/decisions/`.
+4. Check `git status` and preserve unrelated changes.
+5. Identify the authoritative schematic, PCB, revision, and production variant.
+6. Close KiCad before editing `.kicad_*` files outside KiCad.
+7. Set `docs/kicad-toolchain.json` to the exact KiCad major version used for
    this project. Do not generate or edit hardware until it is declared.
-7. Read `docs/DEPENDENCIES.md` and `docs/tooling-manifest.json`. Use only their allowed sources and approved tools. Do not scan or
+8. Read `docs/DEPENDENCIES.md` and `docs/tooling-manifest.json`. Use only their allowed sources and approved tools. Do not scan or
    reuse material outside the repository/toolchain boundary without explicit
    user approval and promotion into the repository.
 

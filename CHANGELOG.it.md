@@ -1,5 +1,14 @@
 # Registro modifiche
 
+## Non rilasciato - Preflight ambiente fail-fast
+
+- I nuovi progetti includono `preflight.py`, che verifica Python, worktree,
+  metadati Git scrivibili e identita, e catalogo persistente prima del lavoro.
+- Discovery online e fasi KiCad possono richiedere accesso HTTPS reale alle
+  fonti e la major KiCad dichiarata; non servono `curl` o `wget`.
+- Il catalogo locale risolve ora correttamente il bootstrap sia nel framework
+  sia negli strumenti copiati dentro un progetto inizializzato.
+
 ## 3.2.0 — Guida di implementazione del produttore obbligatoria
 
 - Ogni componente dello schema richiede una ricerca ufficiale documentata fra

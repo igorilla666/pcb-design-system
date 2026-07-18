@@ -29,7 +29,19 @@ from typing import Any
 
 SCHEMA_VERSION = 1
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
-ROOT = Path(__file__).resolve().parents[1]
+
+
+def framework_root(script: Path | None = None) -> Path:
+    """Resolve both the framework checkout and project-local copied-tool layout."""
+    resolved = (script or Path(__file__)).resolve()
+    candidates = (resolved.parents[1], resolved.parents[2])
+    for candidate in candidates:
+        if (candidate / "component-catalog" / "bootstrap-catalog.json").is_file():
+            return candidate
+    return candidates[0]
+
+
+ROOT = framework_root()
 CONFIG_PATH = ROOT / "component-catalog" / "catalog-config.json"
 BOOTSTRAP_PATH = ROOT / "component-catalog" / "bootstrap-catalog.json"
 DEFAULT_MANIFEST_URL = (

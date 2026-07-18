@@ -39,12 +39,15 @@ Use `init_project.py` only for local/offline initialization.
 For an existing project:
 
 1. Locate the repository root.
-2. Read `AGENTS.md` when present.
-3. Read `docs/PROJECT_STATE.md`.
-4. Read the latest entries in `docs/PROJECT_LOG.md`.
-5. Read applicable files in `docs/decisions/`.
-6. Check `git status` and preserve unrelated user changes.
-7. State the current phase, open risks, and intended change before editing.
+2. Run `python tools/pcb_design/preflight.py .`. Add `--require-network` before
+   online source discovery and `--require-kicad` before KiCad work. Stop the
+   phase immediately on FAIL.
+3. Read `AGENTS.md` when present.
+4. Read `docs/PROJECT_STATE.md`.
+5. Read the latest entries in `docs/PROJECT_LOG.md`.
+6. Read applicable files in `docs/decisions/`.
+7. Check `git status` and preserve unrelated user changes.
+8. State the current phase, open risks, and intended change before editing.
 
 If the expected records are missing, create them from
 `<SKILL_ROOT>/assets/project-template/` without overwriting hardware files.
