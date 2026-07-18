@@ -23,7 +23,8 @@ documented no-result is valid, but a missing search is not. See
 [`manufacturer-guidance.md`](manufacturer-guidance.md).
 If no official reference design is found, run
 `resolve_manufacturer_guidance.py` and obtain the user's explicit recorded choice
-before sealing the freeze. Missing or implicit consent blocks generation.
+before circuit synthesis. Later freeze decisions cite that approval; missing,
+late or implicit consent blocks generation.
 
 Every datasheet or catalog record used for pinout or a guaranteed limit is first
 promoted inside the repository. The freeze records its path, manufacturer,

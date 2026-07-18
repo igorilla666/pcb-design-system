@@ -78,8 +78,9 @@ Before a meaningful change:
    If no official manufacturer reference design is found, stop and warn the
    user. Run `resolve_manufacturer_guidance.py`: the user must either provide a
    controlled reference-design source or explicitly authorize a custom LLM
-   circuit with constraints and frozen decision references. Never choose a
-   default or infer consent.
+   circuit with constraints and approved requirement references before circuit
+   synthesis. Never choose a default or infer consent. Later freeze decisions
+   must cite that recorded authorization.
 
 For a new schematic or generator, place or generate one representative symbol,
 then immediately run `python tools/pcb_design/check_kicad.py . --stage format`.

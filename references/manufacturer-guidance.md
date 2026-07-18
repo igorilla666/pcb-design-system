@@ -30,12 +30,17 @@ The command warns the user and offers exactly two ways forward:
   project source ledger and electrical-freeze sources, then review at least one
   of its recommendations into the component record;
 - explicitly authorize a custom LLM circuit, recording the human approver,
-  approval reference, project-specific constraints and applicable freeze
-  decision IDs.
+  approval reference, project-specific constraints and applicable approved
+  design-brief requirement IDs.
 
 Choosing neither leaves generation blocked. The framework never selects an
 option or invents an approval for the user. A custom authorization only permits
 synthesis; it does not replace worst-case analysis, ERC, audit or validation.
+It is recorded before circuit decisions exist. Each later freeze decision that
+implements the custom circuit cites the approval through `authorization_refs`;
+together those decisions must cover every authorized requirement.
+Recording either choice returns manufacturer guidance to `draft`; it must be
+reviewed again after synthesis before the electrical freeze can pass.
 
 For each applicable recommendation record its category, exact statement,
 conditions, source, page/figure/table locator and one decision:

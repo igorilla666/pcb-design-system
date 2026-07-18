@@ -297,7 +297,7 @@ def validate_manufacturer_guidance(
     context: dict[str, Any],
     source_ids: set[str],
     analysis_ids: set[str],
-    decision_ids: set[str],
+    requirement_ids: set[str],
     errors: list[str],
 ) -> dict[str, dict[str, Any]]:
     """Require an explicit manufacturer-implementation review for every component."""
@@ -373,11 +373,15 @@ def validate_manufacturer_guidance(
                     provided_reference_source = str(provided)
             elif choice == "authorize_custom_llm_design":
                 constraints = resolution.get("custom_design_constraints")
-                decisions = resolution.get("decision_refs")
+                requirement_refs = resolution.get("requirement_refs")
                 if not text(constraints) or len(str(constraints).strip()) < 30:
                     errors.append(f"manufacturer guidance {ref}: custom LLM design needs specific constraints")
-                if not texts(decisions) or not set(decisions) <= decision_ids:
-                    errors.append(f"manufacturer guidance {ref}: custom LLM design needs valid freeze decision_refs")
+                if not texts(requirement_refs) or not set(requirement_refs) <= requirement_ids:
+                    errors.append(f"manufacturer guidance {ref}: custom LLM design needs valid approved requirement_refs")
+                if "decision_refs" in resolution:
+                    errors.append(
+                        f"manufacturer guidance {ref}: pre-synthesis authorization must not depend on decision_refs"
+                    )
             else:
                 errors.append(
                     f"manufacturer guidance {ref}: choose provided_reference_design or authorize_custom_llm_design"
@@ -640,8 +644,41 @@ def validate_freeze(
             errors.append(f"analysis {analysis_id}: covers unknown components")
 
     guidance_records = validate_manufacturer_guidance(
-        guidance, context, source_ids, set(analyses), set(decisions), errors
+        guidance, context, source_ids, set(analyses), set(requirements), errors
     )
+
+    custom_authorizations: dict[str, dict[str, Any]] = {}
+    for component_ref, record in guidance_records.items():
+        resolution = record.get("user_resolution")
+        if not isinstance(resolution, dict) or resolution.get("choice") != "authorize_custom_llm_design":
+            continue
+        approval_ref = resolution.get("approval_ref")
+        if text(approval_ref):
+            if approval_ref in custom_authorizations:
+                errors.append(f"custom LLM authorization {approval_ref}: approval_ref must be unique per component")
+            else:
+                custom_authorizations[str(approval_ref)] = {
+                    "component_ref": component_ref,
+                    "requirement_refs": set(resolution.get("requirement_refs", [])),
+                }
+
+    linked_requirements: dict[str, set[str]] = defaultdict(set)
+    for decision_id, decision in decisions.items():
+        authorization_refs = decision.get("authorization_refs", [])
+        if not isinstance(authorization_refs, list) or not all(text(item) for item in authorization_refs):
+            errors.append(f"decision {decision_id}: authorization_refs must be a list")
+            continue
+        unknown = set(authorization_refs) - set(custom_authorizations)
+        if unknown:
+            errors.append(f"decision {decision_id}: authorization_refs contain unknown approvals {sorted(unknown)}")
+        for approval_ref in set(authorization_refs) & set(custom_authorizations):
+            linked_requirements[approval_ref].update(decision.get("requirement_refs", []))
+    for approval_ref, authorization in custom_authorizations.items():
+        missing = authorization["requirement_refs"] - linked_requirements.get(approval_ref, set())
+        if missing:
+            errors.append(
+                f"custom LLM authorization {approval_ref}: synthesized decisions do not cover requirements {sorted(missing)}"
+            )
 
     for name, net in context["nets"].items():
         refs = net.get("analysis_refs", [])

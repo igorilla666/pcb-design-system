@@ -118,7 +118,7 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
                     "approved_by": "fixture-owner", "approved_at": "2026-07-18T10:25:00Z",
                     "approval_kind": "human", "approval_ref": "fixture-approval-custom-1",
                     "custom_design_constraints": "Use only the connector ratings and the frozen five volt safety requirements.",
-                    "decision_refs": ["DEC-1"],
+                    "requirement_refs": ["REQ-1"],
                 },
                 "recommendations": [], "deviations": [],
                 "no_guidance_reason": "The official connector source contains ratings and pin data but no applicable circuit topology.",
@@ -187,6 +187,7 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "decisions": [{
             "id": "DEC-1", "rationale": "Use the controlled five volt input",
             "requirement_refs": ["REQ-1"], "source_refs": ["S1"],
+            "authorization_refs": ["fixture-approval-custom-1"],
         }],
         "analyses": [analysis("A-PWR", "power_network"), analysis("A-CUR", "current_budget")],
         "power_domains": [{
@@ -355,7 +356,7 @@ class ElectricalFreezeTests(unittest.TestCase):
             report = self.evaluate(root)
         self.assertTrue(any("explicit human choice is required" in error for error in report["errors"]))
 
-    def test_custom_llm_choice_needs_constraints_and_valid_decisions(self) -> None:
+    def test_custom_llm_choice_needs_constraints_and_valid_requirements(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source, freeze, audit = valid_records(root)
@@ -363,12 +364,21 @@ class ElectricalFreezeTests(unittest.TestCase):
             guidance = json.loads(path.read_text(encoding="utf-8"))
             resolution = guidance["components"][0]["user_resolution"]
             resolution["custom_design_constraints"] = "too short"
-            resolution["decision_refs"] = ["DEC-UNKNOWN"]
+            resolution["requirement_refs"] = ["REQ-UNKNOWN"]
             write_json(path, guidance)
             reseal(root, source, freeze, audit)
             report = self.evaluate(root)
         self.assertTrue(any("specific constraints" in error for error in report["errors"]))
-        self.assertTrue(any("valid freeze decision_refs" in error for error in report["errors"]))
+        self.assertTrue(any("valid approved requirement_refs" in error for error in report["errors"]))
+
+    def test_synthesized_decision_must_cite_pre_synthesis_authorization(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            freeze["decisions"][0]["authorization_refs"] = []
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("synthesized decisions do not cover requirements" in error for error in report["errors"]))
 
     def test_provided_reference_design_must_be_a_controlled_source(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -380,7 +390,7 @@ class ElectricalFreezeTests(unittest.TestCase):
             resolution["choice"] = "provided_reference_design"
             resolution["provided_source_ref"] = "S-UNKNOWN"
             resolution.pop("custom_design_constraints")
-            resolution.pop("decision_refs")
+            resolution.pop("requirement_refs")
             write_json(path, guidance)
             reseal(root, source, freeze, audit)
             report = self.evaluate(root)

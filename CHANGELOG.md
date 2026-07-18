@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.1 — Pre-synthesis reference-design authorization
+
+- Custom LLM authorization now depends only on the approved human requirements,
+  so it can be recorded before any circuit decision or electrical freeze exists.
+- Synthesized freeze decisions must cite the earlier approval and collectively
+  cover every requirement authorized for custom design.
+- An end-to-end regression proves the order: warn, authorize, synthesize, bind
+  decisions, then pass the electrical gate.
+
 ## 3.3.0 — Explicit choice when no reference design exists
 
 - Every component records whether an official manufacturer reference design was

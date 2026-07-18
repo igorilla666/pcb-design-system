@@ -15,6 +15,7 @@ from typing import Any
 
 GUIDANCE = Path("docs/manufacturer-guidance.json")
 FREEZE = Path("docs/electrical-freeze.json")
+BRIEF = Path("docs/design-brief.json")
 CHOICES = {
     "provide-reference-design": "provided_reference_design",
     "authorize-custom-llm-design": "authorize_custom_llm_design",
@@ -82,13 +83,13 @@ def main() -> int:
     parser.add_argument("--approval-ref", help="Stable reference to the recorded approval")
     parser.add_argument("--source-ref", help="Controlled freeze source containing the supplied reference design")
     parser.add_argument("--constraints", help="Project-specific limits for custom LLM synthesis")
-    parser.add_argument("--decision-ref", action="append", default=[], help="Freeze decision ID; repeat as needed")
+    parser.add_argument("--requirement-ref", action="append", default=[], help="Approved design-brief requirement ID; repeat as needed")
     args = parser.parse_args()
 
     root = Path(args.project).expanduser().resolve()
-    guidance_path, freeze_path = root / GUIDANCE, root / FREEZE
+    guidance_path, freeze_path, brief_path = root / GUIDANCE, root / FREEZE, root / BRIEF
     try:
-        guidance, freeze = load_object(guidance_path), load_object(freeze_path)
+        guidance, brief = load_object(guidance_path), load_object(brief_path)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"REFERENCE DESIGN RESOLUTION: BLOCKED\n- {exc}")
         return 2
@@ -141,6 +142,11 @@ def main() -> int:
         "approval_ref": approval_ref,
     }
     if choice == "provide-reference-design":
+        try:
+            freeze = load_object(freeze_path)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"REFERENCE DESIGN RESOLUTION: BLOCKED\n- {exc}")
+            return 2
         source_ref = args.source_ref or (input("Controlled source ID for the reference design: ").strip() if interactive else "")
         if source_ref not in freeze_ids(freeze, "sources"):
             print("REFERENCE DESIGN RESOLUTION: BLOCKED\n- source ID is absent from the controlled electrical-freeze sources")
@@ -151,22 +157,25 @@ def main() -> int:
             checked.append(source_ref)
     else:
         constraints = args.constraints or (input("Constraints for the custom LLM design: ").strip() if interactive else "")
-        decision_refs = list(args.decision_ref)
-        if interactive and not decision_refs:
-            decision_refs = [item.strip() for item in input("Freeze decision IDs (comma-separated): ").split(",") if item.strip()]
-        known_decisions = freeze_ids(freeze, "decisions")
-        if len(constraints) < 30 or not decision_refs or not set(decision_refs) <= known_decisions:
-            print("REFERENCE DESIGN RESOLUTION: BLOCKED\n- custom design needs specific constraints and valid freeze decision IDs")
+        requirement_refs = list(args.requirement_ref)
+        if interactive and not requirement_refs:
+            requirement_refs = [item.strip() for item in input("Approved requirement IDs (comma-separated): ").split(",") if item.strip()]
+        known_requirements = freeze_ids(brief, "requirements")
+        if len(constraints) < 30 or not requirement_refs or not set(requirement_refs) <= known_requirements:
+            print("REFERENCE DESIGN RESOLUTION: BLOCKED\n- custom design needs specific constraints and valid approved requirement IDs")
             return 2
         resolution["custom_design_constraints"] = constraints
-        resolution["decision_refs"] = decision_refs
+        resolution["requirement_refs"] = requirement_refs
 
     target["user_resolution"] = resolution
+    guidance["status"] = "draft"
+    guidance["reviewed_by"] = None
+    guidance["reviewed_at"] = None
     atomic_write(guidance_path, guidance)
     print(f"REFERENCE DESIGN RESOLUTION: RECORDED for {target.get('ref')}")
     if choice == "provide-reference-design":
         print("Review the supplied document and add its applicable recommendation before electrical freeze.")
-    print("The manufacturer-guidance hash changed: regenerate/reseal the freeze and independent audit before generation.")
+    print("Manufacturer guidance is now draft: review it, then regenerate/reseal the freeze and independent audit before generation.")
     return 0
 
 
