@@ -30,10 +30,35 @@ def write_json(path: Path, value: dict) -> None:
 def valid_records(root: Path) -> tuple[dict, dict, dict]:
     docs = root / "docs"
     docs.mkdir(parents=True)
+    sources_dir = docs / "sources"
+    sources_dir.mkdir()
+    source_artifact = sources_dir / "fixture-datasheet.txt"
+    source_artifact.write_text("Controlled guaranteed limits and pin mapping for the fixture.\n", encoding="utf-8")
     (docs / "DEPENDENCIES.md").write_text(
-        "## Dependency ledger\n\n| ID | Source |\n| --- | --- |\n| SRC-1 | controlled datasheet |\n",
+        "## Dependency ledger\n\n"
+        "| ID | Type | Source and provenance | Version | License | SHA-256 | Promoted repository path | User approval |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        f"| SRC-1 | datasheet | Fixture Semiconductor controlled datasheet | 1.0 | test | {digest(source_artifact)} | "
+        "`docs/sources/fixture-datasheet.txt` | approved by fixture owner |\n",
         encoding="utf-8",
     )
+    brief = {
+        "format": MODULE.BRIEF_FORMAT, "status": "approved",
+        "original_request": "Supply one controlled load safely from a five volt source.",
+        "clarifications": [],
+        "requirements": [{
+            "id": "REQ-1", "category": "electrical", "statement": "Supply the load safely",
+            "origin": "original_request", "acceptance": {"criterion": "The load remains within its rated current."},
+        }],
+        "scenarios": [{
+            "id": "POWERED", "name": "Powered operation", "trigger": "Five volt source is connected",
+            "expected_safe_state": "remove source to disable", "requirement_refs": ["REQ-1"],
+        }],
+        "open_questions": [], "approved_by": "fixture-owner",
+        "approved_at": "2026-07-18T10:00:00Z", "approval_kind": "human",
+        "approval_ref": "fixture-approval-1",
+    }
+    write_json(docs / "design-brief.json", brief)
     pin = lambda number, name, net, direction: {
         "number": number, "name": name, "function": name, "datasheet_pin": number,
         "footprint_pad": number, "net": net, "no_connect": False,
@@ -74,20 +99,36 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "id": identifier, "kind": kind, "status": "pass", "expression": "V / R",
         "inputs": [{
             "name": "source voltage", "value": 5.0, "tolerance": 0.05, "unit": "V",
-            "basis": "guaranteed", "source_ref": "S1", "conditions": "full temperature range",
+            "tolerance_kind": "relative", "basis": "guaranteed", "source_ref": "S1",
+            "conditions": "full temperature range",
         }],
-        "result": {"min": 0.0, "max": 0.02, "unit": "A"},
-        "limits": [{"name": "source current", "limit": 0.1, "unit": "A", "status": "pass"}],
+        "result": {"min": 0.0, "nominal": 0.01, "max": 0.02, "unit": "A"},
+        "limits": [{
+            "name": "source current", "comparator": "<=", "threshold": 0.1,
+            "unit": "A", "status": "pass",
+        }],
+        "covers": {
+            "nets": ["VDD", "GND"], "components": ["U1"], "states": ["POWERED"],
+            "power_domains": ["PD-1"],
+        },
     }
     freeze = {
         "format": MODULE.FREEZE_FORMAT, "status": "frozen", "created_by": "synth-agent",
-        "synthesis_run_id": "synthesis-001", "schematic_source": "docs/schematic-source.json",
+        "synthesis_run_id": "synthesis-001", "design_brief": "docs/design-brief.json",
+        "design_brief_sha256": digest(docs / "design-brief.json"),
+        "schematic_source": "docs/schematic-source.json",
         "schematic_source_sha256": digest(docs / "schematic-source.json"),
         "human_summary": "A controlled five volt source powers one bounded load with a defined safe disabled state.",
-        "sources": [{"id": "S1", "dependency_id": "SRC-1", "locator": "datasheet section 1", "conditions": "guaranteed limits"}],
+        "sources": [{
+            "id": "S1", "dependency_id": "SRC-1", "locator": "datasheet section 1",
+            "conditions": "guaranteed limits", "artifact_path": "docs/sources/fixture-datasheet.txt",
+            "sha256": digest(source_artifact), "manufacturer": "Fixture Semiconductor",
+            "document_revision": "1.0",
+        }],
         "requirements": [{
             "id": "REQ-1", "statement": "Supply the load safely", "status": "satisfied",
             "decision_refs": ["DEC-1"], "net_refs": ["VDD", "GND"],
+            "brief_statement_sha256": hashlib.sha256(b"Supply the load safely").hexdigest(),
         }],
         "decisions": [{
             "id": "DEC-1", "rationale": "Use the controlled five volt input",
@@ -112,19 +153,55 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
         "assumptions": [], "open_questions": [],
     }
     write_json(docs / "electrical-freeze.json", freeze)
+    request = {
+        "format": MODULE.AUDIT_REQUEST_FORMAT, "status": "ready", "request_id": "request-001",
+        "created_at": "2026-07-18T11:00:00Z", "requested_by": "synth-agent",
+        "synthesis_run_id": "synthesis-001", "design_brief_sha256": digest(docs / "design-brief.json"),
+        "schematic_source_sha256": digest(docs / "schematic-source.json"),
+        "freeze_sha256": digest(docs / "electrical-freeze.json"),
+        "required_scope": sorted(MODULE.AUDIT_SCOPE), "instructions": "Try to falsify all required claims.",
+    }
+    write_json(docs / "electrical-freeze-audit-request.json", request)
+    transcript = docs / "audits" / "audit-002.md"
+    transcript.parent.mkdir()
+    transcript.write_text("Independent audit transcript with calculations, traces, and attempted counterexamples.\n", encoding="utf-8")
+    evidence = [
+        {
+            "id": f"E-{index}", "kind": "inspection",
+            "statement": f"Independent inspection verified {scope} against every referenced live record.",
+            "reviewed_refs": [scope, "REQ-1", "A-PWR", "A-CUR"],
+        }
+        for index, scope in enumerate(sorted(MODULE.AUDIT_SCOPE), start=1)
+    ]
     audit = {
         "format": MODULE.AUDIT_FORMAT, "status": "passed", "verdict": "pass",
+        "request_id": "request-001",
+        "audit_request_sha256": digest(docs / "electrical-freeze-audit-request.json"),
+        "design_brief_sha256": digest(docs / "design-brief.json"),
         "freeze_sha256": digest(docs / "electrical-freeze.json"),
         "schematic_source_sha256": digest(docs / "schematic-source.json"),
         "audited_at": "2026-07-18T12:00:00Z",
-        "auditor": {"id": "audit-agent", "audit_run_id": "audit-002", "kind": "agent"},
-        "independence": {"declared": True, "separate_context": True},
+        "auditor": {
+            "id": "audit-agent", "audit_run_id": "audit-002", "context_id": "context-002", "kind": "agent",
+        },
+        "independence": {
+            "declared": True, "separate_context": True, "execution_mode": "separate-agent-task",
+        },
+        "transcript_path": "docs/audits/audit-002.md", "transcript_sha256": digest(transcript),
+        "evidence": evidence,
         "scope_checks": [
-            {"id": item, "status": "pass", "evidence": f"checked {item}"}
-            for item in sorted(MODULE.AUDIT_SCOPE)
+            {
+                "id": item, "status": "pass",
+                "method": f"Attempted to falsify {item} using the frozen records.",
+                "evidence_refs": [f"E-{index}"],
+            }
+            for index, item in enumerate(sorted(MODULE.AUDIT_SCOPE), start=1)
         ],
         "blocking_findings": [],
-        "reviewed_files": ["docs/electrical-freeze.json", "docs/schematic-source.json"],
+        "reviewed_files": [
+            "docs/design-brief.json", "docs/electrical-freeze-audit-request.json",
+            "docs/electrical-freeze.json", "docs/schematic-source.json",
+        ],
     }
     write_json(docs / "electrical-freeze-audit.json", audit)
     return source, freeze, audit
@@ -133,8 +210,17 @@ def valid_records(root: Path) -> tuple[dict, dict, dict]:
 def reseal(root: Path, source: dict, freeze: dict, audit: dict) -> None:
     docs = root / "docs"
     write_json(docs / "schematic-source.json", source)
+    freeze["design_brief_sha256"] = digest(docs / "design-brief.json")
     freeze["schematic_source_sha256"] = digest(docs / "schematic-source.json")
     write_json(docs / "electrical-freeze.json", freeze)
+    request_path = docs / "electrical-freeze-audit-request.json"
+    request = json.loads(request_path.read_text(encoding="utf-8"))
+    request["design_brief_sha256"] = digest(docs / "design-brief.json")
+    request["schematic_source_sha256"] = digest(docs / "schematic-source.json")
+    request["freeze_sha256"] = digest(docs / "electrical-freeze.json")
+    write_json(request_path, request)
+    audit["audit_request_sha256"] = digest(request_path)
+    audit["design_brief_sha256"] = digest(docs / "design-brief.json")
     audit["freeze_sha256"] = digest(docs / "electrical-freeze.json")
     audit["schematic_source_sha256"] = digest(docs / "schematic-source.json")
     write_json(docs / "electrical-freeze-audit.json", audit)
@@ -174,6 +260,24 @@ class ElectricalFreezeTests(unittest.TestCase):
         self.assertFalse(report["generation_authorized"])
         self.assertTrue(any("LOCAL_VDD" in error for error in report["errors"]))
 
+    def test_power_source_must_be_a_power_output_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            source["components"][0]["pins"][0]["direction"] = "power_in"
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("driver direction is incompatible" in error for error in report["errors"]))
+
+    def test_power_domain_consumer_must_touch_its_rail(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            freeze["power_domains"][0]["consumers"] = ["J1"]
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("lacks a power_in pin" in error for error in report["errors"]))
+
     def test_nonexistent_negative_rail_part_breaks_stress_bijection(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -203,6 +307,33 @@ class ElectricalFreezeTests(unittest.TestCase):
             report = self.evaluate(root)
         self.assertTrue(any("typical or measured-only" in error for error in report["errors"]))
 
+    def test_inverted_numeric_result_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            freeze["analyses"][0]["result"] = {"min": 10.0, "nominal": 0.0, "max": -10.0, "unit": "A"}
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("min <= nominal <= max" in error for error in report["errors"]))
+
+    def test_limit_without_numeric_threshold_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            del freeze["analyses"][0]["limits"][0]["threshold"]
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("not satisfied numerically" in error for error in report["errors"]))
+
+    def test_analysis_cannot_claim_unrelated_net_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            freeze["analyses"][0]["covers"]["nets"] = []
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("does not declare coverage" in error for error in report["errors"]))
+
     def test_local_stress_calculation_cannot_replace_whole_power_network(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -221,6 +352,49 @@ class ElectricalFreezeTests(unittest.TestCase):
             report = self.evaluate(root)
         self.assertTrue(any("rails must cover every power domain" in error for error in report["errors"]))
 
+    def test_every_approved_brief_scenario_needs_a_state(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            brief_path = root / "docs" / "design-brief.json"
+            brief = json.loads(brief_path.read_text(encoding="utf-8"))
+            brief["scenarios"].append({
+                "id": "POWER_DOWN", "name": "Power down", "trigger": "Source is removed",
+                "expected_safe_state": "all rails discharged", "requirement_refs": ["REQ-1"],
+            })
+            write_json(brief_path, brief)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("missing=['POWER_DOWN']" in error for error in report["errors"]))
+
+    def test_freeze_cannot_omit_an_approved_brief_requirement(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            freeze["requirements"] = []
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("approved design brief exactly" in error for error in report["errors"]))
+
+    def test_stale_promoted_datasheet_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            valid_records(root)
+            (root / "docs" / "sources" / "fixture-datasheet.txt").write_text("changed\n", encoding="utf-8")
+            report = self.evaluate(root)
+        self.assertTrue(any("artifact sha256 is stale" in error for error in report["errors"]))
+
+    def test_source_hash_must_also_match_dependency_ledger(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, freeze, audit = valid_records(root)
+            artifact = root / "docs" / "sources" / "fixture-datasheet.txt"
+            artifact.write_text("replacement source\n", encoding="utf-8")
+            freeze["sources"][0]["sha256"] = digest(artifact)
+            reseal(root, source, freeze, audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("not bound by the dependency ledger" in error for error in report["errors"]))
+
     def test_blocking_assumption_is_not_a_freeze(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -238,6 +412,23 @@ class ElectricalFreezeTests(unittest.TestCase):
             write_json(root / "docs" / "electrical-freeze-audit.json", audit)
             report = self.evaluate(root)
         self.assertTrue(any("not independent" in error for error in report["errors"]))
+
+    def test_meaningless_audit_evidence_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _source, _freeze, audit = valid_records(root)
+            audit["evidence"][0]["statement"] = "ok"
+            write_json(root / "docs" / "electrical-freeze-audit.json", audit)
+            report = self.evaluate(root)
+        self.assertTrue(any("at least 30 characters" in error for error in report["errors"]))
+
+    def test_changed_audit_transcript_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            valid_records(root)
+            (root / "docs" / "audits" / "audit-002.md").write_text("rewritten after sealing\n", encoding="utf-8")
+            report = self.evaluate(root)
+        self.assertTrue(any("transcript_sha256 is stale" in error for error in report["errors"]))
 
     def test_edit_after_audit_invalidates_authorization(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

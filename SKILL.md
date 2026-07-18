@@ -76,14 +76,16 @@ then immediately run `python tools/pcb_design/check_kicad.py . --stage format`.
 It validates the declared toolchain and proves that KiCad would not migrate that
 file. Do not add further symbols, wiring, or generated circuitry until it passes.
 
-Before the first generated KiCad write, complete
-`docs/schematic-source.json` v2 and `docs/electrical-freeze.json`, then obtain a
-read-only audit from a separate human or agent run in
-`docs/electrical-freeze-audit.json`. Run
-`python tools/pcb_design/check_electrical_freeze.py .`. Generation is forbidden
-unless it prints `PASS — GENERATION AUTHORIZED`. Every promoted Python generator
-must call `require_generation_authorized(project_root)` before opening or writing
-hardware; `check_tool_policy.py` rejects generators without this live guard.
+Before the first generated KiCad write, freeze the approved human request and
+clarifications in `docs/design-brief.json`. Complete `docs/schematic-source.json`
+v3 and `docs/electrical-freeze.json` v2 with repository-local hashed sources and
+machine-checkable limits. Create the audit request, then use
+`run_independent_audit.py` with a genuinely separate process/task or seal a
+separate human audit transcript. Run `check_electrical_freeze.py .`; generation
+is forbidden unless it prints `GENERATION AUTHORIZED`. Invoke a promoted
+generator only through `run_authorized_generator.py`; it restores prior KiCad
+files on failure and requires exact source/netlist parity. The generator itself
+also calls `require_generation_authorized(project_root)` in every writing scope.
 
 When creating a PCB, create or generate only a minimal board first, then run
 `python tools/pcb_design/check_kicad.py . --stage pcb-format`. It validates the
@@ -162,6 +164,8 @@ After the change:
    Prefer `review_schematic_batch.py` to perform the gate, manifest export, and
    optional baseline diff in one call and produce a single compact report.
    It also checks the accepted visual-layout plan.
+   For generated schematics, `check_schematic_source_parity.py` is mandatory and
+   must report an exact component/pin/net match with the frozen source.
 2. Update PCB, verify provisional ground-plane continuity after placement, refill
    zones, then run the same tool with `--stage pcb`. Generate the assembly review
    package with `python tools/pcb_design/generate_pcb_review.py .` and inspect its

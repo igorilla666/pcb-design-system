@@ -1,54 +1,100 @@
-# Electrical synthesis freeze
+# Electrical synthesis, independent audit, and generation
 
-KiCad generation is forbidden until this command passes:
+KiCad generation is a seven-stage fail-closed flow.
+
+## 1. Freeze the human brief
+
+Record the original request and every clarification in `docs/design-brief.json`.
+The human approves requirements and scenarios, not a predesigned circuit. Every
+requirement identifies whether it came from the original request or a specific
+answer. Approval is forbidden while `open_questions` is not empty.
+
+## 2. Produce the electrical synthesis records
+
+`docs/schematic-source.json` v3 is the exact component, pin, footprint, net and
+no-connect contract. `docs/electrical-freeze.json` v2 binds to the brief and
+source hashes. It must cover every approved requirement and scenario exactly.
+
+Every datasheet or catalog record used for pinout or a guaranteed limit is first
+promoted inside the repository. The freeze records its path, manufacturer,
+revision and SHA-256. A changed or missing source blocks the gate.
+
+Analyses use finite numeric ranges and machine-checked limits. A result declares
+`min`, `nominal`, `max` and `unit`; limits use `<=`, `>=` or `between`. Each
+analysis explicitly lists the nets, components, states and power domains it
+covers. Text such as `status: pass` never overrides a failed inequality.
+
+## 3. Prepare and run the independent audit
+
+First create an immutable request:
+
+```bash
+python tools/pcb_design/prepare_electrical_audit.py .
+```
+
+The preferred agent-neutral runner executes an auditor command in a separate
+temporary working directory. It exposes the read-only packet path through
+`PCB_AUDIT_PACKET` and expects JSON at `PCB_AUDIT_OUTPUT`:
+
+```bash
+python tools/pcb_design/run_independent_audit.py \
+  --auditor-id AUDITOR_ID \
+  --audit-run-id AUDIT_RUN_ID \
+  --context-id CONTEXT_ID \
+  . -- AUDITOR_COMMAND
+```
+
+The runner records stdout/stderr as the audit transcript and seals its hash.
+The auditor must return structured evidence and one falsification method for
+every required scope. A manual or externally orchestrated audit can instead be
+sealed with:
+
+```bash
+python tools/pcb_design/seal_electrical_audit.py . AUDIT_DRAFT.json AUDIT_TRANSCRIPT.txt
+```
+
+Identity, run and context must differ from synthesis. Changing the brief,
+source, freeze, request or transcript invalidates authorization immediately.
+
+## 4. Check authorization
 
 ```bash
 python tools/pcb_design/check_electrical_freeze.py .
 ```
 
-The command validates the live project records. It never trusts a prior PASS
-file: changing `docs/schematic-source.json` or `docs/electrical-freeze.json`
-invalidates the independent audit hashes immediately.
+Only `GENERATION AUTHORIZED` permits a generator to run.
 
-## Records
+## 5. Generate transactionally
 
-`docs/schematic-source.json` v2 is the exact electrical contract. Every
-electrical component declares value, library identity, footprint, controlled
-sources, and every physical pin. Each pin records one symbol number, the same
-datasheet pin and footprint pad, its function/direction, and exactly one net or
-explicit no-connect. The net list must be exactly bijective with those pins.
+Every promoted generator still calls the live guard in the same function and
+before its first possible write. Run it only through:
 
-`docs/electrical-freeze.json` records the reasoning that produced the contract:
-requirements and reciprocal decisions, controlled sources, whole-network
-calculations, power/current budgets, component stress, signal ownership,
-operating states, safe states, accepted assumptions, and no open questions.
-Inputs used for a PASS calculation must be guaranteed values with their source
-conditions; measurements or typical values can remain prototype evidence but
-cannot authorize generation.
-
-`docs/electrical-freeze-audit.json` is written only by a separate human or agent
-run working read-only. It binds to exact SHA-256 hashes of both records. The
-auditor must try to falsify pin/footprint mapping, net continuity, complete power
-network, stress, every operating/safe state, guaranteed source limits, and
-whether a generator would still need to guess. Any blocking finding means FAIL.
-
-## Generator enforcement
-
-Every promoted Python file under `tools/pcb_design/generators/` must contain:
-
-```python
-from check_electrical_freeze import require_generation_authorized
-
-require_generation_authorized(project_root)  # before opening or writing KiCad files
+```bash
+python tools/pcb_design/run_authorized_generator.py . -- \
+  python tools/pcb_design/generators/GENERATE.py ARGS...
 ```
 
-`check_tool_policy.py` rejects a generator without that import and call. The
-guard revalidates the records and independent audit immediately before writes.
+The runner checks authorization and tool policy, snapshots existing KiCad
+files, invokes the generator, runs the KiCad schematic gate and verifies source
+parity. Any failure restores the previous KiCad files and removes partial new
+outputs.
+
+## 6. Prove generated electrical parity
+
+`check_schematic_source_parity.py` compares the exported KiCad XML netlist with
+the frozen source. Component references, values, library IDs, footprints, net
+names and every connected pin must match exactly. ERC alone is not parity.
+
+## 7. Review presentation separately
+
+After electrical parity, run the normal batch review for ERC, layout-plan
+coverage and schematic readability. Visual quality cannot turn an electrical
+FAIL into PASS, and electrical parity cannot approve an unreadable drawing.
 
 ## Regression basis
 
-The structured checks preserve failures discovered in the PIC-programmer blind
-run: missing rails and negative-source parts, component/stress inventory drift,
-omitted transistor pins, single-node/floating nets, partial local calculations,
-typical data used as guarantees, incomplete state tables, conflicting signal
-ownership, blocking assumptions, and self-authored or stale audits.
+The tests preserve defects found in Run 003 and later false-PASS probes:
+omitted human requirements, missing scenarios, stale datasheets, incomplete
+pin/pad contracts, missing rails, partial power calculations, inverted ranges,
+limits without thresholds, unrelated analysis coverage, self-audit, weak or
+stale audit evidence, unreachable guards and generated netlist drift.

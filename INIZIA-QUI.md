@@ -18,8 +18,8 @@ Non è necessario leggere l'intero framework. Questa pagina è la mappa operativ
 | Situazione | Leggere solo… |
 | --- | --- |
 | Avvio/ripresa progetto | `AGENTS.md`, `PROJECT_STATE.md`, ultimo log del progetto. |
-| Freeze elettrico | `schematic-source.json`, `electrical-freeze.json`, audit indipendente, poi `check_electrical_freeze.py`. |
-| Creazione schema | Solo dopo autorizzazione: `schematic-source.json`, `schematic-layout.json`. |
+| Freeze elettrico | `design-brief.json` approvato, source v3, freeze v2, audit isolato e gate vivo. |
+| Creazione schema | Solo tramite runner autorizzato, con parita' source/netlist obbligatoria. |
 | Preparazione piazzamento | `pcb-layout.json`, poi i file indicati da `pcb-constraints/index.json`. |
 | Sbroglio o revisione rame | `ground.json`, `netclasses.json`, `routing.json`, `power-thermal.json`. |
 | Aggiornamento framework | Solo l'ultima voce di `CHANGELOG.it.md`. |

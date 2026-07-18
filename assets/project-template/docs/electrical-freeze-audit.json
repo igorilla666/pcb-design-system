@@ -1,19 +1,27 @@
 {
-  "format": "pcb-design-system/electrical-freeze-audit/v1",
+  "format": "pcb-design-system/electrical-freeze-audit/v2",
   "status": "pending",
   "verdict": "blocked",
+  "request_id": null,
+  "audit_request_sha256": null,
+  "design_brief_sha256": null,
   "freeze_sha256": null,
   "schematic_source_sha256": null,
   "audited_at": null,
   "auditor": {
     "id": null,
     "audit_run_id": null,
+    "context_id": null,
     "kind": null
   },
   "independence": {
     "declared": false,
-    "separate_context": false
+    "separate_context": false,
+    "execution_mode": null
   },
+  "transcript_path": null,
+  "transcript_sha256": null,
+  "evidence": [],
   "scope_checks": [],
   "blocking_findings": [],
   "reviewed_files": []

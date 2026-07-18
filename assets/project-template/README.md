@@ -30,9 +30,11 @@ La copia italiana è [`docs/PROCESS.it.md`](docs/PROCESS.it.md).
     `review_schematic_batch.py`.
 12. Acknowledge `docs/DEPENDENCIES.md` before authoritative work. It prevents
     hidden dependencies on other folders or prior projects.
-13. For generated schematics, complete `docs/schematic-source.json` alongside
-    `docs/electrical-freeze.json`, obtain the separate audit, and require
-    `check_electrical_freeze.py .` to authorize generation. Then complete the
+13. For generated schematics, approve `docs/design-brief.json`, complete
+    `docs/schematic-source.json` and `docs/electrical-freeze.json`, run and seal
+    the independent audit, and require `check_electrical_freeze.py .` to
+    authorize generation. Invoke the generator through
+    `run_authorized_generator.py`, which also proves source/netlist parity. Then complete the
     layout manifest; for generated PCB placement, complete
     `docs/pcb-layout.json` before creating the board draft.
 14. Before PCB placement, accept all modules in `docs/pcb-constraints/` and run

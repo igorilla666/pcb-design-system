@@ -1,5 +1,17 @@
 # Registro modifiche
 
+## 3.0.0 — Sintesi dello schema legata alle evidenze
+
+- Il brief umano approvato diventa un input con hash; requisiti e stati del
+  freeze devono coprire esattamente requisiti e scenari del brief.
+- Le fonti del produttore sono promosse localmente e legate da hash. Range,
+  unita', comparatori e copertura degli oggetti sono verificati meccanicamente.
+- L'audit indipendente usa un processo isolato e conserva richiesta, evidenze
+  strutturate e transcript completo legati da hash.
+- Il runner autorizzato ripristina output KiCad parziali e impone la parita'
+  esatta fra source congelato e netlist esportata.
+- Le regressioni chiudono i falsi PASS trovati dopo il Run 003.
+
 ## 2.0.0 — Freeze elettrico prima della generazione KiCad
 
 - `check_electrical_freeze.py` autorizza la generazione soltanto quando sorgente

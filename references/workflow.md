@@ -34,16 +34,19 @@
 
 ## 3. Electrical synthesis freeze
 
-- Convert the human requirements into `docs/schematic-source.json` v2 and the
-  structured reasoning in `docs/electrical-freeze.json` without creating KiCad.
+- Record the original request, clarification dialogue, approved requirements and
+  scenarios in `docs/design-brief.json`; the user approves needs, not a circuit.
+- Convert that brief into `docs/schematic-source.json` v3 and the structured
+  reasoning in `docs/electrical-freeze.json` v2 without creating KiCad.
 - Resolve every blocker, complete whole-network and worst-case analyses, and
-  freeze the exact symbol/datasheet/footprint pin contract.
-- Have a separate human or agent context audit the records read-only and write
-  `docs/electrical-freeze-audit.json`; the synthesis author cannot self-approve.
+  freeze exact pin contracts, numeric limits and hash-bound promoted sources.
+- Prepare the audit request and use `run_independent_audit.py` so the audit runs
+  in an isolated process/context with a persistent transcript and evidence.
 - Run `check_electrical_freeze.py .`. Do not generate unless it reports
   `PASS — GENERATION AUTHORIZED`. Any later edit invalidates the audit hash.
-- Require each promoted generator to call `require_generation_authorized()`
-  before writing; tool policy rejects a generator without the guard.
+- Run each promoted generator through `run_authorized_generator.py`. It checks
+  the live gate and tool policy, rolls back partial output and requires exact
+  source/netlist parity. Each writing scope also calls the live guard.
 
 ## 4. Schematic gate
 

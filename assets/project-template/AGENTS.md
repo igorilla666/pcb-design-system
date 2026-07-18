@@ -63,13 +63,13 @@ modular mechanical, manufacturing, netclass, ground, zone, routing,
 power/thermal and assembly/test constraints. Do not hide decisions in Python
 literals or load all modules unnecessarily.
 
-Before any generator creates or changes a KiCad file, freeze the complete
-electrical contract and obtain a separate read-only audit. Run
-`python tools/pcb_design/check_electrical_freeze.py .`; only its exact
-`PASS — GENERATION AUTHORIZED` result permits generation. Every promoted Python
-generator must import and call `require_generation_authorized(project_root)`
-before its first hardware write. A missing, self-authored, failed or stale audit
-blocks generation.
+Before any generator creates or changes a KiCad file, approve the human brief,
+freeze the complete electrical contract with hashed local sources, prepare the
+audit request and run the audit in a separate context. Only
+`check_electrical_freeze.py` reporting `GENERATION AUTHORIZED` permits work.
+Invoke generators through `run_authorized_generator.py`; it rolls back failed
+output and proves exact source/netlist parity. Every writing scope inside the
+generator also calls `require_generation_authorized(project_root)` first.
 
 Before placing a component, complete and accept every indexed constraint module,
 then run `python tools/pcb_design/check_pcb_constraints.py . --require-placement-ready`.
@@ -92,8 +92,11 @@ Required gates:
 - `check_tool_policy.py` must pass before authoritative generation or a batch
   review; it proves every available project script is reviewed and registered.
 - `check_electrical_freeze.py` must pass, including its independent audit, before
-  any KiCad generation. It checks exact pin/net bijection, power/current/stress
-  analyses, safe operating states, sources, blockers, and live record hashes.
+  any KiCad generation. It checks brief traceability, exact pin/net bijection,
+  numeric power/current/stress limits, scenario coverage, hashed sources,
+  separate audit evidence and live record hashes.
+- `check_schematic_source_parity.py` must pass after generated output; it proves
+  that KiCad contains exactly the frozen components, identities, nets and pins.
 - `check_pcb_constraints.py . --require-placement-ready` must pass before any
   manual or generated component placement. It checks modular constraint records,
   without forcing the agent to load one large planning file.

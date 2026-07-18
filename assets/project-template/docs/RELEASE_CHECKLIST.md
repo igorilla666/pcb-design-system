@@ -1,6 +1,8 @@
 # Release checklist
 
-- [ ] Electrical freeze gate passed with a current independent-audit hash before generation.
+- [ ] Approved human brief is hash-bound and every requirement/scenario is covered.
+- [ ] Electrical freeze gate passed with current request, transcript and independent-audit hashes.
+- [ ] Generated schematic has exact frozen-source/netlist parity.
 
 ## Sources and state
 

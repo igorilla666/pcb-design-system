@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0 — Evidence-bound schematic synthesis
+
+- The approved human brief is a hashed input; freeze requirements and operating
+  states must cover its requirements and scenarios exactly.
+- Manufacturer sources are promoted locally and hash-bound. Numeric ranges,
+  units, comparators and design-object coverage are checked mechanically.
+- Independent audits run through an isolated-process interface and preserve a
+  hash-bound request, structured evidence and complete command transcript.
+- The authorized generator runner validates live gates, rolls back partial KiCad
+  output, and requires exact frozen-source to exported-netlist parity.
+- Regressions close the false PASS cases found after Run 003.
+
 ## 2.0.0 — Electrical freeze before KiCad generation
 
 - `check_electrical_freeze.py` authorizes generation only when the v2 schematic

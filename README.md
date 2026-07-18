@@ -105,13 +105,18 @@ Before any generated KiCad file exists, the electrical synthesis must be frozen
 and independently audited:
 
 ```bash
+python tools/pcb_design/prepare_electrical_audit.py .
+python tools/pcb_design/run_independent_audit.py \
+  --auditor-id AUDITOR --audit-run-id RUN --context-id CONTEXT \
+  . -- AUDITOR_COMMAND
 python tools/pcb_design/check_electrical_freeze.py .
 ```
 
-Only `PASS — GENERATION AUTHORIZED` permits generation. The gate validates exact
-pin/net bijection, controlled sources, whole-network calculations, component
-stress, operating/safe states, and audit hashes. Tool policy also rejects a
-promoted generator that does not call the live guard. See
+Only `GENERATION AUTHORIZED` permits generation. The gate binds the approved
+human brief, exact pin/net contract, hashed local sources, numeric limits,
+scenario coverage and separate audit transcript. Generate only through
+`run_authorized_generator.py`; failed or non-identical KiCad output is rolled
+back. See
 [`references/electrical-freeze.md`](references/electrical-freeze.md).
 
 After a schematic change and its ERC gate, create a deterministic review view:

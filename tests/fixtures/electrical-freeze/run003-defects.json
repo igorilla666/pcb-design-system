@@ -8,6 +8,19 @@
     {"id": "incomplete-operating-state", "regression_test": "test_incomplete_state_table_is_blocked"},
     {"id": "unresolved-stability-assumption", "regression_test": "test_blocking_assumption_is_not_a_freeze"},
     {"id": "self-authored-audit", "regression_test": "test_self_audit_cannot_authorize_generation"},
-    {"id": "freeze-edited-after-audit", "regression_test": "test_edit_after_audit_invalidates_authorization"}
+    {"id": "freeze-edited-after-audit", "regression_test": "test_edit_after_audit_invalidates_authorization"},
+    {"id": "human-requirement-omitted", "regression_test": "test_freeze_cannot_omit_an_approved_brief_requirement"},
+    {"id": "operating-scenario-omitted", "regression_test": "test_every_approved_brief_scenario_needs_a_state"},
+    {"id": "inverted-numeric-range", "regression_test": "test_inverted_numeric_result_is_blocked"},
+    {"id": "limit-without-threshold", "regression_test": "test_limit_without_numeric_threshold_is_blocked"},
+    {"id": "unbound-analysis-coverage", "regression_test": "test_analysis_cannot_claim_unrelated_net_coverage"},
+    {"id": "stale-promoted-datasheet", "regression_test": "test_stale_promoted_datasheet_is_blocked"},
+    {"id": "meaningless-audit-evidence", "regression_test": "test_meaningless_audit_evidence_is_blocked"},
+    {"id": "stale-audit-transcript", "regression_test": "test_changed_audit_transcript_is_blocked"},
+    {"id": "unreachable-generator-guard", "regression_test": "test_guard_in_an_unreachable_function_does_not_authorize_writer"},
+    {"id": "generated-source-parity-drift", "regression_test": "test_missing_generated_connection_fails"},
+    {"id": "power-driver-direction-mismatch", "regression_test": "test_power_source_must_be_a_power_output_pin"},
+    {"id": "declared-consumer-not-on-rail", "regression_test": "test_power_domain_consumer_must_touch_its_rail"},
+    {"id": "source-hash-not-in-ledger", "regression_test": "test_source_hash_must_also_match_dependency_ledger"}
   ]
 }

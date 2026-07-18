@@ -16,6 +16,40 @@ TOOLS = Path("tools/pcb_design")
 REQUIRED_KEYS = {"path", "purpose", "status", "sha256", "review_evidence"}
 
 
+def calls_in_scope(scope: ast.AST) -> list[ast.Call]:
+    calls: list[ast.Call] = []
+
+    def visit(node: ast.AST, *, root: bool = False) -> None:
+        if not root and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            return
+        if isinstance(node, ast.Call):
+            calls.append(node)
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(scope, root=True)
+    return calls
+
+
+def is_guard(call: ast.Call) -> bool:
+    return isinstance(call.func, ast.Name) and call.func.id == "require_generation_authorized"
+
+
+def is_possible_write(call: ast.Call) -> bool:
+    if isinstance(call.func, ast.Name) and call.func.id == "open":
+        mode_node = call.args[1] if len(call.args) > 1 else next(
+            (keyword.value for keyword in call.keywords if keyword.arg == "mode"), None
+        )
+        mode = mode_node.value if isinstance(mode_node, ast.Constant) and isinstance(mode_node.value, str) else "r"
+        return any(marker in mode for marker in "wax+")
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr in {
+            "write", "writelines", "write_text", "write_bytes", "replace", "rename",
+            "save", "touch", "copy", "copy2", "copyfile", "move", "run", "call", "Popen",
+        }
+    return False
+
+
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -75,40 +109,26 @@ def main() -> int:
                 and any(alias.name == "require_generation_authorized" for alias in node.names)
                 for node in ast.walk(tree)
             )
-            called_guard = any(
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "require_generation_authorized"
-                for node in ast.walk(tree)
-            )
+            called_guard = any(is_guard(node) for node in ast.walk(tree) if isinstance(node, ast.Call))
             if not imported_guard or not called_guard:
                 errors.append(
                     f"generator lacks mandatory electrical-freeze guard: {relative}; "
                     "import and call require_generation_authorized(project) before writes"
                 )
             else:
-                guard_line = min(
-                    node.lineno for node in ast.walk(tree)
-                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                    and node.func.id == "require_generation_authorized"
-                )
-                write_lines = []
-                for node in ast.walk(tree):
-                    if not isinstance(node, ast.Call):
-                        continue
-                    if isinstance(node.func, ast.Name) and node.func.id == "open":
-                        mode_node = node.args[1] if len(node.args) > 1 else next(
-                            (keyword.value for keyword in node.keywords if keyword.arg == "mode"), None
+                scopes: list[ast.AST] = [tree] + [
+                    node for node in ast.walk(tree)
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                ]
+                for scope in scopes:
+                    calls = calls_in_scope(scope)
+                    write_lines = [call.lineno for call in calls if is_possible_write(call)]
+                    guard_lines = [call.lineno for call in calls if is_guard(call)]
+                    if write_lines and (not guard_lines or min(guard_lines) > min(write_lines)):
+                        name = getattr(scope, "name", "module")
+                        errors.append(
+                            f"generator scope {name} writes without a preceding electrical-freeze guard: {relative}"
                         )
-                        mode = mode_node.value if isinstance(mode_node, ast.Constant) and isinstance(mode_node.value, str) else "r"
-                        if any(marker in mode for marker in "wax+"):
-                            write_lines.append(node.lineno)
-                    elif isinstance(node.func, ast.Attribute) and node.func.attr in {
-                        "write_text", "write_bytes", "replace", "rename", "save",
-                    }:
-                        write_lines.append(node.lineno)
-                if write_lines and min(write_lines) < guard_line:
-                    errors.append(f"generator writes before electrical-freeze guard: {relative}")
 
     for path, entry in recorded.items():
         if not (root / path).is_file():

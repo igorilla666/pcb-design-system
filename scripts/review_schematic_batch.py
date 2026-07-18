@@ -37,9 +37,14 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     manifest = output / "electrical-manifest.json"
     dependencies = run([sys.executable, str(SCRIPT_DIR / "check_dependency_policy.py"), "."], root)
+    freeze = run([sys.executable, str(SCRIPT_DIR / "check_electrical_freeze.py"), "."], root)
     layout = run([sys.executable, str(SCRIPT_DIR / "check_schematic_layout_plan.py"), "."], root)
     gate = run([sys.executable, str(SCRIPT_DIR / "check_kicad.py"), ".", "--stage", "schematic", "--output-dir", str(output)], root)
     exported = run([sys.executable, str(SCRIPT_DIR / "export_electrical_manifest.py"), ".", "--output", str(manifest)], root)
+    parity = run([
+        sys.executable, str(SCRIPT_DIR / "check_schematic_source_parity.py"), ".",
+        "--manifest", str(manifest),
+    ], root) if exported.returncode == 0 else subprocess.CompletedProcess([], 1, "", "manifest export failed")
     layout_manifest = run([
         sys.executable, str(SCRIPT_DIR / "check_schematic_layout_manifest.py"), ".",
         "--require-accepted", "--electrical-manifest", str(manifest),
@@ -53,7 +58,7 @@ def main() -> int:
             command.append("--fail-on-change")
         diff = run(command, root)
 
-    passed = dependencies.returncode == 0 and layout.returncode == 0 and layout_manifest.returncode == 0 and gate.returncode == 0 and exported.returncode == 0 and (diff is None or diff.returncode == 0)
+    passed = dependencies.returncode == 0 and freeze.returncode == 0 and layout.returncode == 0 and layout_manifest.returncode == 0 and gate.returncode == 0 and exported.returncode == 0 and parity.returncode == 0 and (diff is None or diff.returncode == 0)
     sections = [
         "# Schematic review batch",
         "",
@@ -65,6 +70,12 @@ def main() -> int:
         "",
         "```text",
         (dependencies.stdout + dependencies.stderr).strip() or "no output",
+        "```",
+        "",
+        "## Electrical freeze and independent audit",
+        "",
+        "```text",
+        (freeze.stdout + freeze.stderr).strip() or "no output",
         "```",
         "",
         "## Layout plan and visual review",
@@ -89,6 +100,12 @@ def main() -> int:
         "",
         "```text",
         (exported.stdout + exported.stderr).strip() or "no output",
+        "```",
+        "",
+        "## Frozen-source parity",
+        "",
+        "```text",
+        (parity.stdout + parity.stderr).strip() or "no output",
         "```",
     ]
     if diff is not None:

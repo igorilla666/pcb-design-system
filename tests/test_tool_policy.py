@@ -93,4 +93,23 @@ class ToolPolicyTests(unittest.TestCase):
             manifest.write_text(json.dumps(data), encoding="utf-8")
             result = self.run_policy(root)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("writes before electrical-freeze guard", result.stdout)
+        self.assertIn("writes without a preceding electrical-freeze guard", result.stdout)
+
+    def test_guard_in_an_unreachable_function_does_not_authorize_writer(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.make_generator(root, guarded=True)
+            tool = root / "tools" / "pcb_design" / "generators" / "make_schematic.py"
+            tool.write_text(
+                "from check_electrical_freeze import require_generation_authorized\n\n"
+                "def unused(project):\n    require_generation_authorized(project)\n\n"
+                "def main(project):\n    open('design.kicad_sch', 'w')\n",
+                encoding="utf-8",
+            )
+            manifest = root / "docs" / "tooling-manifest.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["tools"][0]["sha256"] = hashlib.sha256(tool.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            result = self.run_policy(root)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("scope main writes without", result.stdout)
