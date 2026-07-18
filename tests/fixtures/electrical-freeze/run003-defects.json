@@ -1,0 +1,13 @@
+{
+  "origin": "PIC programmer human-brief blind run 003, independent audits 01-04",
+  "defects": [
+    {"id": "missing-local-vdd", "regression_test": "test_missing_local_power_rail_is_blocked"},
+    {"id": "nonexistent-negative-rail-part", "regression_test": "test_nonexistent_negative_rail_part_breaks_stress_bijection"},
+    {"id": "incomplete-transistor-pin-pad-contract", "regression_test": "test_omitted_transistor_pad_contract_is_blocked"},
+    {"id": "typical-value-used-as-guarantee", "regression_test": "test_typical_or_measured_value_cannot_prove_worst_case"},
+    {"id": "incomplete-operating-state", "regression_test": "test_incomplete_state_table_is_blocked"},
+    {"id": "unresolved-stability-assumption", "regression_test": "test_blocking_assumption_is_not_a_freeze"},
+    {"id": "self-authored-audit", "regression_test": "test_self_audit_cannot_authorize_generation"},
+    {"id": "freeze-edited-after-audit", "regression_test": "test_edit_after_audit_invalidates_authorization"}
+  ]
+}

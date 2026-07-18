@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "manifest_url": "https://github.com/igorilla666/pcb-design-system/releases/latest/download/component-catalog-manifest.json",
+  "update_policy": "check-on-launch",
+  "network_timeout_seconds": 5
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "catalog_version": "bootstrap-1",
+  "generated_at": "2026-07-18T00:00:00Z",
+  "source": {
+    "name": "pcb-design-system empty open-hardware bootstrap",
+    "note": "Provides an offline-valid database until an approved public catalog is published."
+  },
+  "components": []
+}

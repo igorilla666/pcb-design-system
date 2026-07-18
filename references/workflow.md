@@ -4,11 +4,12 @@
 
 1. Project opening
 2. Requirements and architecture
-3. Schematic gate
-4. PCB gate
-5. Manufacturing gate
-6. Prototype gate
-7. Release gate
+3. Electrical synthesis freeze
+4. Schematic gate
+5. PCB gate
+6. Manufacturing gate
+7. Prototype gate
+8. Release gate
 
 ## 1. Project opening
 
@@ -31,7 +32,20 @@
   support.
 - Select technically valid parts before optimizing JLCPCB class or price.
 
-## 3. Schematic gate
+## 3. Electrical synthesis freeze
+
+- Convert the human requirements into `docs/schematic-source.json` v2 and the
+  structured reasoning in `docs/electrical-freeze.json` without creating KiCad.
+- Resolve every blocker, complete whole-network and worst-case analyses, and
+  freeze the exact symbol/datasheet/footprint pin contract.
+- Have a separate human or agent context audit the records read-only and write
+  `docs/electrical-freeze-audit.json`; the synthesis author cannot self-approve.
+- Run `check_electrical_freeze.py .`. Do not generate unless it reports
+  `PASS — GENERATION AUTHORIZED`. Any later edit invalidates the audit hash.
+- Require each promoted generator to call `require_generation_authorized()`
+  before writing; tool policy rejects a generator without the guard.
+
+## 4. Schematic gate
 
 - After the first symbol, run `check_kicad.py . --stage format` before adding
   wires or further symbols. It must confirm that the declared KiCad toolchain
@@ -76,7 +90,7 @@
 - Open the authoritative schematic in the declared KiCad version and record a
   visual review of every block, labels, fields, and inter-block connections.
 
-## 4. PCB gate
+## 5. PCB gate
 
 - Treat an automatically generated footprint placement as a draft. Check the
   declared board geometry, footprint coverage, courtyards and edge clearances
@@ -97,7 +111,7 @@
 - Run the deterministic PCB gate with schematic parity.
 - Review both copper layers, silkscreen, polarity, pin 1, and connector mating.
 
-## 5. Manufacturing gate
+## 6. Manufacturing gate
 
 - Recheck stock and JLCPCB class immediately before ordering.
 - Generate Gerber, drill, BOM, and CPL from one frozen revision.
@@ -105,7 +119,7 @@
 - Check every polarized part in the assembler preview.
 - Generate checksums and date/version the package.
 
-## 6. Prototype gate
+## 7. Prototype gate
 
 - Start with a current-limited bench supply.
 - Test one source at a time and verify anti-backfeed behavior.
@@ -114,7 +128,7 @@
   and external peripherals.
 - Perform a representative burn-in for continuous-duty products.
 
-## 7. Release gate
+## 8. Release gate
 
 - Update state, log, ADRs, pin map, limits, test results, and open risks.
 - Commit the validated source state before creating a snapshot. A dirty-source

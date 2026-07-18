@@ -1,0 +1,54 @@
+name: Publish component catalog
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Clone this repository
+        run: gh repo clone "$GITHUB_REPOSITORY" repository -- --depth=1
+
+      - name: Measure MPN use in the open-hardware corpus
+        run: |
+          python repository/scripts/collect_component_popularity.py \
+            --output dist/component-popularity.json
+
+      - name: Build catalog from manufacturer-datasheet-reviewed records
+        run: |
+          python repository/scripts/build_component_catalog.py \
+            --input repository/component-catalog/verified-components.json \
+            --ranking dist/component-popularity.json \
+            --minimum-projects 2 \
+            --minimum-owners 2 \
+            --require-verified \
+            --manufacturer-registry repository/component-catalog/manufacturers.json \
+            --verify-source-downloads \
+            --output-dir dist \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" \
+            --source-name "open-hardware usage ranking plus manufacturer datasheets"
+
+      - name: Publish only new catalog content
+        shell: bash
+        run: |
+          version=$(python -c 'import json; print(json.load(open("dist/component-catalog-manifest.json"))["catalog_version"])')
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Catalog $version already published."
+            exit 0
+          fi
+          gh release create "$version" \
+            dist/component-catalog-manifest.json \
+            dist/component-catalog.json.gz \
+            dist/component-popularity.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Component catalog $version" \
+            --notes "Ranked from open-hardware BOMs; electrical records reviewed against manufacturer datasheets." \
+            --latest

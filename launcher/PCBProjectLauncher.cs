@@ -17,9 +17,9 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Multi-agent PCB project launcher. Licensed under Apache-2.0.")]
 [assembly: AssemblyCompany("pcb-design-system contributors")]
 [assembly: AssemblyCopyright("Copyright © 2026 igorilla666")]
-[assembly: AssemblyVersion("0.4.2.0")]
-[assembly: AssemblyFileVersion("0.4.2.0")]
-[assembly: AssemblyInformationalVersion("0.4.2")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
+[assembly: AssemblyInformationalVersion("0.5.0")]
 [assembly: AssemblyMetadata("License", "Apache-2.0")]
 
 namespace PcbDesignSystem
@@ -35,6 +35,13 @@ namespace PcbDesignSystem
                     ? args[1]
                     : Path.Combine(Path.GetTempPath(), "pcb-project-launcher-diagnostics.txt");
                 File.WriteAllLines(report, LauncherSupport.Diagnostics(), Encoding.UTF8);
+                return;
+            }
+            if (args.Length > 0 && args[0] == "--catalog-update")
+            {
+                CommandResult result = LauncherSupport.UpdateComponentCatalog();
+                Console.WriteLine(result.Output);
+                Environment.ExitCode = result.ExitCode;
                 return;
             }
 
@@ -84,6 +91,28 @@ namespace PcbDesignSystem
                 Path.Combine(home, ".gemini", "config", "skills", "pcb-design-system", "scripts", "new_project.py"),
                 Path.Combine(home, ".gemini", "skills", "pcb-design-system", "scripts", "new_project.py"),
                 Path.Combine(home, ".claude", "skills", "pcb-design-system", "scripts", "new_project.py")
+            };
+
+            foreach (string candidate in candidates)
+            {
+                if (File.Exists(candidate))
+                    return Path.GetFullPath(candidate);
+            }
+            return null;
+        }
+
+        public static string FindComponentCatalogScript()
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            string[] candidates =
+            {
+                Path.Combine(baseDirectory, "scripts", "component_catalog.py"),
+                Path.GetFullPath(Path.Combine(baseDirectory, "..", "scripts", "component_catalog.py")),
+                Path.Combine(home, ".codex", "skills", "pcb-design-system", "scripts", "component_catalog.py"),
+                Path.Combine(home, ".gemini", "config", "skills", "pcb-design-system", "scripts", "component_catalog.py"),
+                Path.Combine(home, ".gemini", "skills", "pcb-design-system", "scripts", "component_catalog.py"),
+                Path.Combine(home, ".claude", "skills", "pcb-design-system", "scripts", "component_catalog.py")
             };
 
             foreach (string candidate in candidates)
@@ -238,6 +267,44 @@ namespace PcbDesignSystem
             }
         }
 
+        public static CommandResult UpdateComponentCatalog()
+        {
+            try
+            {
+                string python = FindPython();
+                string script = FindComponentCatalogScript();
+                if (python == null)
+                    return new CommandResult { ExitCode = 1, Output = "Python 3 non trovato: catalogo non aggiornato." };
+                if (script == null)
+                    return new CommandResult { ExitCode = 1, Output = "component_catalog.py non trovato: catalogo non aggiornato." };
+
+                ProcessStartInfo start = new ProcessStartInfo();
+                start.FileName = python;
+                start.Arguments = Quote(script) + " update";
+                start.UseShellExecute = false;
+                start.CreateNoWindow = true;
+                start.RedirectStandardOutput = true;
+                start.RedirectStandardError = true;
+                start.StandardOutputEncoding = Encoding.UTF8;
+                start.StandardErrorEncoding = Encoding.UTF8;
+                using (Process process = Process.Start(start))
+                {
+                    string stdout = process.StandardOutput.ReadToEnd();
+                    string stderr = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+                    return new CommandResult
+                    {
+                        ExitCode = process.ExitCode,
+                        Output = (stdout + Environment.NewLine + stderr).Trim()
+                    };
+                }
+            }
+            catch (Exception error)
+            {
+                return new CommandResult { ExitCode = 1, Output = "Catalogo non aggiornato: " + error.Message };
+            }
+        }
+
         public static void OpenAgent(string agent, string target)
         {
             if (agent.StartsWith("ChatGPT", StringComparison.OrdinalIgnoreCase))
@@ -270,6 +337,7 @@ namespace PcbDesignSystem
             {
                 "PCB Project Launcher diagnostics",
                 "NewProjectScript=" + (FindNewProjectScript() ?? "NOT FOUND"),
+                "ComponentCatalogScript=" + (FindComponentCatalogScript() ?? "NOT FOUND"),
                 "Python=" + (FindPython() ?? "NOT FOUND"),
                 "Git=" + (git ?? "NOT FOUND"),
                 "GitHubCLI=" + (gh ?? "NOT FOUND"),
@@ -293,6 +361,7 @@ namespace PcbDesignSystem
         private readonly CheckBox openBox = new CheckBox();
         private readonly Button createButton = new Button();
         private readonly TextBox logBox = new TextBox();
+        private Task<CommandResult> catalogUpdateTask;
         private bool updating;
         private bool repositoryEdited;
         private bool targetEdited;
@@ -402,6 +471,18 @@ namespace PcbDesignSystem
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 "PCB Projects", repositoryBox.Text);
             updating = false;
+            Shown += LauncherShown;
+        }
+
+        private async void LauncherShown(object sender, EventArgs e)
+        {
+            logBox.Text = "Catalogo componenti: controllo aggiornamenti..." + Environment.NewLine;
+            catalogUpdateTask = Task.Run(delegate { return LauncherSupport.UpdateComponentCatalog(); });
+            CommandResult result = await catalogUpdateTask;
+            string message = string.IsNullOrWhiteSpace(result.Output)
+                ? "Catalogo componenti: nessun dettaglio disponibile."
+                : "Catalogo componenti: " + result.Output;
+            logBox.AppendText(message + Environment.NewLine);
         }
 
         private static void ConfigureDropDown(ComboBox box, string[] items, int selected)
@@ -518,7 +599,12 @@ namespace PcbDesignSystem
             request.OpenAgent = openBox.Checked;
 
             createButton.Enabled = false;
-            logBox.Text = "Creazione in corso..." + Environment.NewLine;
+            if (catalogUpdateTask != null && !catalogUpdateTask.IsCompleted)
+            {
+                logBox.AppendText("Attendo il controllo del catalogo prima di creare il progetto..." + Environment.NewLine);
+                await catalogUpdateTask;
+            }
+            logBox.AppendText("Creazione in corso..." + Environment.NewLine);
             try
             {
                 CommandResult result = await Task.Run(delegate { return LauncherSupport.CreateProject(request); });

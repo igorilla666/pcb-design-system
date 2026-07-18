@@ -31,7 +31,9 @@ La copia italiana è [`docs/PROCESS.it.md`](docs/PROCESS.it.md).
 12. Acknowledge `docs/DEPENDENCIES.md` before authoritative work. It prevents
     hidden dependencies on other folders or prior projects.
 13. For generated schematics, complete `docs/schematic-source.json` alongside
-    the layout manifest; for generated PCB placement, complete
+    `docs/electrical-freeze.json`, obtain the separate audit, and require
+    `check_electrical_freeze.py .` to authorize generation. Then complete the
+    layout manifest; for generated PCB placement, complete
     `docs/pcb-layout.json` before creating the board draft.
 14. Before PCB placement, accept all modules in `docs/pcb-constraints/` and run
     `check_pcb_constraints.py . --require-placement-ready`.

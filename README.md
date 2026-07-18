@@ -72,7 +72,47 @@ powershell -ExecutionPolicy Bypass -File scripts/build_windows_launcher.ps1
 See [`SKILL.md`](SKILL.md) for the workflow and
 [`references/compatibility.md`](references/compatibility.md) for platform paths.
 
+## Component catalog
+
+The Windows launcher checks for a versioned component catalog on every start,
+downloads it only when its hash changes, and continues with the last valid cache
+when offline. Personal verified records are stored separately and survive public
+updates. See [`references/component-catalog.md`](references/component-catalog.md).
+
+Only records exported into a project's `docs/component-catalog/` may influence
+authoritative schematic generation.
+
+## One-command PCB visual review
+
+Install the pinned review tools once, then generate an interactive BOM and
+front/back rendered assembly views from any initialized project:
+
+```bash
+python tools/pcb_design/install_pcb_review_tools.py
+python tools/pcb_design/generate_pcb_review.py .
+```
+
+The command runs the exact KiCad PCB format gate first and records board,
+artifact and tool hashes in `build/pcb-review/report.json`. InteractiveHtmlBom
+2.11.2 and the required PcbDraw 1.2.0 renderer are vendored with their MIT
+licenses in every project; only the pinned Pillow runtime is installed. Their
+output never replaces ERC, DRC, parity checks, or functional validation. See
+[`references/pcb-visual-review.md`](references/pcb-visual-review.md).
+
 ## Compact electrical reviews
+
+Before any generated KiCad file exists, the electrical synthesis must be frozen
+and independently audited:
+
+```bash
+python tools/pcb_design/check_electrical_freeze.py .
+```
+
+Only `PASS — GENERATION AUTHORIZED` permits generation. The gate validates exact
+pin/net bijection, controlled sources, whole-network calculations, component
+stress, operating/safe states, and audit hashes. Tool policy also rejects a
+promoted generator that does not call the live guard. See
+[`references/electrical-freeze.md`](references/electrical-freeze.md).
 
 After a schematic change and its ERC gate, create a deterministic review view:
 

@@ -17,7 +17,8 @@ You do not need to read the whole framework. This page is the operational map.
 | When you are… | Read only… |
 | --- | --- |
 | Starting/resuming a project | Project `AGENTS.md`, `PROJECT_STATE.md`, latest log. |
-| Building the schematic | `schematic-source.json`, `schematic-layout.json`. |
+| Freezing electrical intent | `schematic-source.json`, `electrical-freeze.json`, independent audit, then `check_electrical_freeze.py`. |
+| Building the schematic | Only after authorization: `schematic-source.json`, `schematic-layout.json`. |
 | Preparing placement | `pcb-layout.json`, then the relevant files named by `pcb-constraints/index.json`. |
 | Routing or reviewing copper | `ground.json`, `netclasses.json`, `routing.json`, `power-thermal.json`. |
 | Checking a framework update | `CHANGELOG.md`, newest entry only. |

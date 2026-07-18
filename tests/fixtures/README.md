@@ -2,3 +2,7 @@
 
 Each fixture reproduces a real failure mode. Add a fixture and a focused test
 whenever a new failure is found; do not replace it with a chat-only lesson.
+
+- `pcb/root-uuid.kicad_pcb` reproduces an invalid root-level KiCad PCB UUID.
+- `electrical-freeze/run003-defects.json` maps the blocking defects from the
+  independent PIC-programmer audits to their executable regression tests.

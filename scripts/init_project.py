@@ -21,8 +21,12 @@ PROJECT_TOOL_NAMES = (
     "check_project.py",
     "check_kicad.py",
     "check_dependency_policy.py",
+    "check_electrical_freeze.py",
     "check_pcb_constraints.py",
     "check_tool_policy.py",
+    "component_catalog.py",
+    "generate_pcb_review.py",
+    "install_pcb_review_tools.py",
     "check_schematic_layout_plan.py",
     "check_schematic_layout_manifest.py",
     "diff_electrical_manifest.py",
@@ -212,6 +216,9 @@ def main() -> int:
     for name in PROJECT_TOOL_NAMES:
         shutil.copy2(SKILL_ROOT / "scripts" / name, project_tools / name)
     shutil.copy2(SKILL_ROOT / "VERSION", project_tools / "SYSTEM_VERSION")
+    shutil.copytree(SKILL_ROOT / "component-catalog", target / "component-catalog", dirs_exist_ok=True)
+    shutil.copytree(SKILL_ROOT / "dependencies", target / "dependencies", dirs_exist_ok=True)
+    shutil.copytree(SKILL_ROOT / "third_party", target / "third_party", dirs_exist_ok=True)
     write_tool_manifest(project_tools, target / "docs" / "tooling-manifest.json")
 
     if not args.no_git:

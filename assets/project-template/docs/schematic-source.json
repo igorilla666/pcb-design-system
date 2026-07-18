@@ -1,7 +1,7 @@
 {
-  "format": "pcb-design-system/schematic-source/v1",
-  "status": "planned",
+  "format": "pcb-design-system/schematic-source/v2",
+  "status": "draft",
   "output": null,
-  "symbol_sources": [],
-  "components": []
+  "components": [],
+  "nets": []
 }

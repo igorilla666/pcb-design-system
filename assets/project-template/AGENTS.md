@@ -26,6 +26,10 @@ version, license, hash, destination, and user approval in `DEPENDENCIES.md`.
 Promote and test the minimum required resource before using it in authoritative
 hardware. Never set component or footprint defaults from a discovered project.
 
+The per-user component catalog may be searched for discovery. Before a result
+affects a schematic, export its exact record to `docs/component-catalog/`, review
+its provenance and measurement conditions, and add it to `docs/DEPENDENCIES.md`.
+
 Apply schematic changes first. Verify symbol pin, datasheet function, and
 footprint pad as one contract. Store any generator used for authoritative KiCad
 files in this repository; do not rely on agent scratch files.
@@ -59,6 +63,14 @@ modular mechanical, manufacturing, netclass, ground, zone, routing,
 power/thermal and assembly/test constraints. Do not hide decisions in Python
 literals or load all modules unnecessarily.
 
+Before any generator creates or changes a KiCad file, freeze the complete
+electrical contract and obtain a separate read-only audit. Run
+`python tools/pcb_design/check_electrical_freeze.py .`; only its exact
+`PASS — GENERATION AUTHORIZED` result permits generation. Every promoted Python
+generator must import and call `require_generation_authorized(project_root)`
+before its first hardware write. A missing, self-authored, failed or stale audit
+blocks generation.
+
 Before placing a component, complete and accept every indexed constraint module,
 then run `python tools/pcb_design/check_pcb_constraints.py . --require-placement-ready`.
 Netclasses, stackup, ground continuity and required
@@ -79,6 +91,9 @@ Required gates:
   batch review; it records a reproducible dependency boundary.
 - `check_tool_policy.py` must pass before authoritative generation or a batch
   review; it proves every available project script is reviewed and registered.
+- `check_electrical_freeze.py` must pass, including its independent audit, before
+  any KiCad generation. It checks exact pin/net bijection, power/current/stress
+  analyses, safe operating states, sources, blockers, and live record hashes.
 - `check_pcb_constraints.py . --require-placement-ready` must pass before any
   manual or generated component placement. It checks modular constraint records,
   without forcing the agent to load one large planning file.
@@ -107,6 +122,9 @@ Required gates:
   disposable probes only in ignored `scratch/`, never beside authoritative files.
 - After PCB changes update from schematic, refill zones, then run the same tool
   with `--stage pcb`.
+- After the PCB gate, run `python tools/pcb_design/generate_pcb_review.py .` and
+  inspect the interactive BOM plus front/back SVG views. Record the human
+  assembly review; visual output does not replace ERC, DRC, or functional proof.
 - Do not advance phase with active ERC/DRC warnings. Justified exclusions must be
   explicit in KiCad and documented.
 

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +20,9 @@ REQUIRED = [
     "docs/component-register.csv",
     "docs/DEPENDENCIES.md",
     "docs/kicad-toolchain.json",
+    "docs/schematic-source.json",
+    "docs/electrical-freeze.json",
+    "docs/electrical-freeze-audit.json",
     "docs/schematic-layout.md",
     "docs/schematic-layout.json",
     "docs/test-plan.md",
@@ -36,6 +40,7 @@ PORTABILITY_FILES = [
     "tools/pcb_design/check_project.py",
     "tools/pcb_design/check_kicad.py",
     "tools/pcb_design/check_dependency_policy.py",
+    "tools/pcb_design/check_electrical_freeze.py",
     "tools/pcb_design/check_schematic_layout_plan.py",
     "tools/pcb_design/check_schematic_layout_manifest.py",
     "tools/pcb_design/diff_electrical_manifest.py",
@@ -50,6 +55,17 @@ PLACEHOLDERS = (
     "{{SYSTEM_VERSION}}",
     "{{REPOSITORY_URL}}",
 )
+
+
+def is_valid_git_repository(root: Path) -> bool:
+    """Return true only when ``root`` is the working tree of a Git repository."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0 and result.stdout.strip() == "true"
 
 
 def main() -> int:
@@ -78,7 +94,7 @@ def main() -> int:
             if placeholder in text:
                 errors.append(f"unresolved placeholder {placeholder}: {relative}")
 
-    if not (root / ".git").exists():
+    if not is_valid_git_repository(root):
         errors.append("missing Git repository (.git)")
 
     for relative in PORTABILITY_FILES:

@@ -1,0 +1,19 @@
+{
+  "format": "pcb-design-system/electrical-freeze/v1",
+  "status": "draft",
+  "created_by": null,
+  "synthesis_run_id": null,
+  "schematic_source": "docs/schematic-source.json",
+  "schematic_source_sha256": null,
+  "human_summary": null,
+  "sources": [],
+  "requirements": [],
+  "decisions": [],
+  "analyses": [],
+  "power_domains": [],
+  "component_stress": [],
+  "control_signals": [],
+  "operating_states": [],
+  "assumptions": [],
+  "open_questions": []
+}

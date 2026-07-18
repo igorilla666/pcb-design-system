@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import sys
@@ -60,6 +61,54 @@ def main() -> int:
             errors.append(f"legacy tool must be quarantined until promoted: {relative}")
         elif not relative.startswith("tools/pcb_design/legacy/") and status != "approved":
             errors.append(f"authoritative tool is not approved: {relative}")
+
+        generator_relative = tool.relative_to(tools_root).as_posix()
+        if generator_relative.startswith("generators/") and not tool.name.startswith(("_", "test_")):
+            try:
+                tree = ast.parse(tool.read_text(encoding="utf-8"), filename=str(tool))
+            except (OSError, SyntaxError) as exc:
+                errors.append(f"cannot audit generator guard: {relative}: {exc}")
+                continue
+            imported_guard = any(
+                isinstance(node, ast.ImportFrom)
+                and node.module == "check_electrical_freeze"
+                and any(alias.name == "require_generation_authorized" for alias in node.names)
+                for node in ast.walk(tree)
+            )
+            called_guard = any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "require_generation_authorized"
+                for node in ast.walk(tree)
+            )
+            if not imported_guard or not called_guard:
+                errors.append(
+                    f"generator lacks mandatory electrical-freeze guard: {relative}; "
+                    "import and call require_generation_authorized(project) before writes"
+                )
+            else:
+                guard_line = min(
+                    node.lineno for node in ast.walk(tree)
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "require_generation_authorized"
+                )
+                write_lines = []
+                for node in ast.walk(tree):
+                    if not isinstance(node, ast.Call):
+                        continue
+                    if isinstance(node.func, ast.Name) and node.func.id == "open":
+                        mode_node = node.args[1] if len(node.args) > 1 else next(
+                            (keyword.value for keyword in node.keywords if keyword.arg == "mode"), None
+                        )
+                        mode = mode_node.value if isinstance(mode_node, ast.Constant) and isinstance(mode_node.value, str) else "r"
+                        if any(marker in mode for marker in "wax+"):
+                            write_lines.append(node.lineno)
+                    elif isinstance(node.func, ast.Attribute) and node.func.attr in {
+                        "write_text", "write_bytes", "replace", "rename", "save",
+                    }:
+                        write_lines.append(node.lineno)
+                if write_lines and min(write_lines) < guard_line:
+                    errors.append(f"generator writes before electrical-freeze guard: {relative}")
 
     for path, entry in recorded.items():
         if not (root / path).is_file():

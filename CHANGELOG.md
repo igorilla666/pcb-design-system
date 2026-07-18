@@ -1,7 +1,41 @@
 # Changelog
 
+## 2.0.0 — Electrical freeze before KiCad generation
+
+- `check_electrical_freeze.py` authorizes generation only when the v2 schematic
+  source and synthesis freeze are mechanically complete and a separate audit
+  passes against their exact hashes.
+- The gate checks component/pin/net and stress bijection, controlled sources,
+  whole-network power/current analyses, guaranteed input conditions, safe states,
+  blockers, and audit independence/staleness.
+- Tool policy rejects promoted generators that do not call the live electrical
+  authorization guard before writing hardware.
+- Regression tests preserve the blocking defects found by the four independent
+  PIC-programmer Run 003 audits.
+
+## 1.10.0 — Reproducible PCB visual review
+
+- Every project carries the reviewed InteractiveHtmlBom 2.11.2 KiCad CLI subset
+  and PcbDraw 1.2.0 renderer subset with licenses and provenance; runtime setup
+  installs only pinned Pillow in an isolated environment.
+- One command runs the KiCad PCB format gate and generates an interactive BOM,
+  front/back PNG views, and a board/tool/artifact hash report.
+- Visual evidence is explicitly separated from ERC, DRC, parity, and functional
+  proof; only PcbDraw's portable `kicad-cli` renderer path is used.
+
 This is a human summary. Read the newest entry; older entries are context, not
 mandatory homework.
+
+## 1.9.0 — Versioned component catalog
+
+- The Windows launcher checks a hash-verified public catalog manifest on every
+  start and falls back to the last valid local copy when offline.
+- Public and personal SQLite databases are separate, so automatic updates never
+  overwrite user records.
+- Compact records require provenance and measurement conditions and must be
+  exported into a project before authoritative schematic generation.
+- A scheduled GitHub publisher ranks MPN use across licensed open-hardware BOMs
+  and publishes only records reviewed against official manufacturer datasheets.
 
 ## 1.8.0 — Structured framework tests
 

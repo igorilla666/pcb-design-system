@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "tools": {
+    "interactive_html_bom": {
+      "version": "2.11.2",
+      "release": "https://github.com/openscopeproject/InteractiveHtmlBom/releases/tag/v2.11.2",
+      "artifact_url": "https://github.com/openscopeproject/InteractiveHtmlBom/releases/download/v2.11.2/InteractiveHtmlBom.zip",
+      "artifact_sha256": "e21919c4ed174d72fdce40f89aef905c42f18bcfc81dd3ff6a66524d3f5be651",
+      "license": "MIT",
+      "source_commit": "de7fad7ead9b73cea7eb17afa02c6ce9ce17a6ab",
+      "integration": "vendored KiCad CLI subset",
+      "promoted_path": "third_party/interactive_html_bom",
+      "promoted_tree_sha256": "ed442484a2002e62dd8271a4efc90bde7cbfedebc102868dbe3caf6fa2d27756"
+    },
+    "pcbdraw": {
+      "version": "1.2.0",
+      "release": "https://github.com/yaqwsx/PcbDraw/releases/tag/v1.2.0",
+      "artifact_url": "https://files.pythonhosted.org/packages/40/19/51c713b4042dde3883fcea648ac98c4107346074798c1f489e263d9fd855/pcbdraw-1.2.0-py3-none-any.whl",
+      "artifact_sha256": "70f855c5f3c9493669ead9155e2abc92f46774a1a2dc660fd27fadbbbf6e3e84",
+      "license": "MIT",
+      "source_commit": "9f6bfe8bc0aa398a6b6e91993b19ce1271fe312f",
+      "integration": "vendored opaque renderer subset; NumPy transparency removed",
+      "promoted_path": "third_party/pcbdraw",
+      "promoted_tree_sha256": "61234925a6ac89321785e8e22c18d1e4bd9b09062d16afae40ea950943ec7871"
+    },
+    "pillow_runtime": {
+      "version": "12.3.0",
+      "source": "https://pypi.org/project/pillow/12.3.0/",
+      "license": "MIT-CMU",
+      "purpose": "PNG crop/save runtime required by the vendored PcbDraw renderer subset"
+    }
+  }
+}

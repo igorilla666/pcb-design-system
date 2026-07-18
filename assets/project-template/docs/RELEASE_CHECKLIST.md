@@ -1,5 +1,7 @@
 # Release checklist
 
+- [ ] Electrical freeze gate passed with a current independent-audit hash before generation.
+
 ## Sources and state
 
 - [ ] `python tools/pcb_design/check_project.py . --strict` passes.

@@ -76,6 +76,15 @@ then immediately run `python tools/pcb_design/check_kicad.py . --stage format`.
 It validates the declared toolchain and proves that KiCad would not migrate that
 file. Do not add further symbols, wiring, or generated circuitry until it passes.
 
+Before the first generated KiCad write, complete
+`docs/schematic-source.json` v2 and `docs/electrical-freeze.json`, then obtain a
+read-only audit from a separate human or agent run in
+`docs/electrical-freeze-audit.json`. Run
+`python tools/pcb_design/check_electrical_freeze.py .`. Generation is forbidden
+unless it prints `PASS — GENERATION AUTHORIZED`. Every promoted Python generator
+must call `require_generation_authorized(project_root)` before opening or writing
+hardware; `check_tool_policy.py` rejects generators without this live guard.
+
 When creating a PCB, create or generate only a minimal board first, then run
 `python tools/pcb_design/check_kicad.py . --stage pcb-format`. It validates the
 board syntax and migration state without requiring a completed layout. Do not
@@ -94,6 +103,11 @@ During the change:
   the flow.
 - Keep baseline and production variants physically independent.
 - Record sources, MPNs, limits, assumptions, and vendor confirmations.
+- Query the compact per-user component catalog before reopening a known
+  datasheet. Treat it as discovery only: export every selected record into
+  `docs/component-catalog/`, review its source, conditions, and pin contract,
+  and add it to `docs/DEPENDENCIES.md` before authoritative generation. See
+  [`references/component-catalog.md`](references/component-catalog.md).
 - Do not treat zero ERC/DRC errors as functional proof.
 - Never generate, accept, or release a KiCad file with an undeclared or
   mismatched toolchain version. The applicable KiCad CLI must parse it and its
@@ -149,7 +163,10 @@ After the change:
    optional baseline diff in one call and produce a single compact report.
    It also checks the accepted visual-layout plan.
 2. Update PCB, verify provisional ground-plane continuity after placement, refill
-   zones, then run the same tool with `--stage pcb`.
+   zones, then run the same tool with `--stage pcb`. Generate the assembly review
+   package with `python tools/pcb_design/generate_pcb_review.py .` and inspect its
+   InteractiveHtmlBom plus PcbDraw front/back views. These are visual evidence,
+   not electrical proof.
 3. Review polarities, current paths, boot states, connector pinouts, and
    worst-case electrical limits manually.
 4. Run `python tools/pcb_design/record_event.py .` with the applicable fields,
@@ -173,10 +190,16 @@ Use [`references/tooling.md`](references/tooling.md) for the historical-script
 quarantine and exact-KiCad resolution rules.
 Use [`references/generator-contract.md`](references/generator-contract.md) for
 the declarative schematic and PCB generator inputs.
+Use [`references/electrical-freeze.md`](references/electrical-freeze.md) for the
+pre-generation synthesis contract, regression checks, and independent audit.
 Use [`references/pcb-constraints.md`](references/pcb-constraints.md) for the
 modular, memory-efficient pre-placement constraint gate.
 Use [`references/testing.md`](references/testing.md) when maintaining the
 framework; run the applicable structured suite before committing a change.
+Use [`references/component-catalog.md`](references/component-catalog.md) for
+public updates, personal records, compact queries, and project promotion.
+Use [`references/pcb-visual-review.md`](references/pcb-visual-review.md) for the
+pinned InteractiveHtmlBom/PcbDraw installation and review checklist.
 
 ## Decisions and evidence
 

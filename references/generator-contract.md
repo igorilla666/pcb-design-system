@@ -6,6 +6,12 @@ and write only the declared output. This separates electrical intent from
 visual geometry and avoids rediscovering symbols, footprints, or coordinates
 from another project or a machine-local installation.
 
+Before generation, `docs/schematic-source.json` v2 must be frozen and bound to
+`docs/electrical-freeze.json`. A separate audit must bind to both hashes and
+PASS. The generator calls `require_generation_authorized(project_root)` before
+any KiCad write; a prior report is never sufficient because the guard validates
+the live files.
+
 ## Schematic inputs
 
 For a generated schematic, use both `docs/schematic-source.json` (electrical
@@ -55,6 +61,8 @@ the authoritative transfer mechanism.
    and pass a small fixture test before affecting authoritative hardware.
 7. Keep design-specific JSON and custom assets in the project repository, never
    as opaque Python literals.
+8. Import `require_generation_authorized` from `check_electrical_freeze` and call
+   it before opening or writing a `.kicad_*` file.
 
 The framework deliberately provides contracts and gates, not a universal raw
 S-expression writer. Generation is accepted only after normal format, ERC/DRC

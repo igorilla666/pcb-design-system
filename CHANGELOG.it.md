@@ -1,7 +1,41 @@
 # Registro modifiche
 
+## 2.0.0 — Freeze elettrico prima della generazione KiCad
+
+- `check_electrical_freeze.py` autorizza la generazione soltanto quando sorgente
+  schema v2 e freeze di sintesi sono completi e un audit separato passa sugli
+  hash esatti dei due record.
+- Il gate verifica biezione componenti/pin/reti e stress, fonti controllate,
+  analisi complete di potenza/corrente, condizioni garantite, stati sicuri,
+  blocchi e indipendenza/validità temporale dell'audit.
+- La tool policy rifiuta i generatori promossi che non chiamano il guard live
+  prima di scrivere hardware.
+- I test di regressione conservano i difetti bloccanti scoperti dai quattro audit
+  indipendenti del Run 003 sul programmatore PIC.
+
+## 1.10.0 — Revisione visiva PCB riproducibile
+
+- Ogni progetto contiene direttamente i sottoinsiemi revisionati di
+  InteractiveHtmlBom 2.11.2 e del renderer PcbDraw 1.2.0, con licenze e
+  provenienza; il setup installa solo Pillow in un ambiente isolato.
+- Un solo comando esegue il gate formato PCB KiCad e genera BOM interattiva,
+  viste PNG fronte/retro e rapporto con hash di scheda, strumenti e artefatti.
+- L'evidenza visiva resta distinta da ERC, DRC, parita e prova funzionale;
+  viene usato solo il renderer PcbDraw portabile basato su `kicad-cli`.
+
 Questo è un riepilogo umano. Leggi la voce più recente; le precedenti sono
 contesto, non compiti obbligatori da recuperare.
+
+## 1.9.0 — Catalogo componenti versionato
+
+- Il launcher Windows controlla il manifest del catalogo a ogni avvio e, senza
+  rete, continua con l'ultima copia locale valida.
+- I database SQLite pubblico e personale sono separati: gli aggiornamenti non
+  sovrascrivono i record dell'utente.
+- I dati tecnici richiedono fonte e condizioni di misura e devono essere
+  esportati nel progetto prima della generazione autorevole dello schema.
+- La popolarita' deriva da BOM di progetti hardware aperti; il catalogo include
+  soltanto record verificati sui datasheet ufficiali dei produttori.
 
 ## 1.8.0 — Test strutturati del framework
 

@@ -12,3 +12,4 @@ class RegressionFixtureTests(unittest.TestCase):
     def test_fixture_inventory_is_documented(self) -> None:
         self.assertTrue((FIXTURES / "README.md").is_file())
         self.assertTrue((FIXTURES / "pcb" / "root-uuid.kicad_pcb").is_file())
+        self.assertTrue((FIXTURES / "electrical-freeze" / "run003-defects.json").is_file())
