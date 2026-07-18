@@ -29,6 +29,11 @@ hardware. Never set component or footprint defaults from a discovered project.
 The per-user component catalog may be searched for discovery. Before a result
 affects a schematic, export its exact record to `docs/component-catalog/`, review
 its provenance and measurement conditions, and add it to `docs/DEPENDENCIES.md`.
+After reviewing a new official datasheet, write its compact condition-bound
+record to `docs/component-catalog/recovered.json` and run
+`python tools/pcb_design/component_catalog.py ingest-project --project . --records docs/component-catalog/recovered.json`.
+The review is not complete until this succeeds. Retain rejected candidates too,
+so a later run does not repeat the same full-PDF analysis.
 
 Apply schematic changes first. Verify symbol pin, datasheet function, and
 footprint pad as one contract. Store any generator used for authoritative KiCad

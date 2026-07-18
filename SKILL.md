@@ -110,6 +110,12 @@ During the change:
   `docs/component-catalog/`, review its source, conditions, and pin contract,
   and add it to `docs/DEPENDENCIES.md` before authoritative generation. See
   [`references/component-catalog.md`](references/component-catalog.md).
+- A datasheet review is incomplete until its compact, condition-bound component
+  record and hash-verified local PDF have been persisted with
+  `component_catalog.py ingest-project`. Preserve suitability rejections as well
+  as selections: both prevent repeated PDF analysis. On later runs, query the
+  record first and reopen only the cited cached pages when a new condition must
+  be checked.
 - Do not treat zero ERC/DRC errors as functional proof.
 - Never generate, accept, or release a KiCad file with an undeclared or
   mismatched toolchain version. The applicable KiCad CLI must parse it and its

@@ -16,6 +16,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -47,6 +48,14 @@ def utc_now() -> str:
 
 def sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def cache_root(override: Path | None = None) -> Path:
@@ -82,6 +91,21 @@ def validate_record(record: Any) -> dict[str, Any]:
     sources = record.get("sources", [])
     if not isinstance(sources, list):
         raise CatalogError(f"component {record['id']} sources must be a list")
+    source_ids: set[str] = set()
+    for source in sources:
+        if not isinstance(source, dict):
+            raise CatalogError(f"component {record['id']} source must be an object")
+        source_id = source.get("id")
+        digest = source.get("sha256")
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise CatalogError(f"component {record['id']} source needs id")
+        if source_id.casefold() in source_ids:
+            raise CatalogError(f"component {record['id']} has duplicate source id {source_id}")
+        source_ids.add(source_id.casefold())
+        if not isinstance(digest, str) or len(digest) != 64 or any(
+            char not in "0123456789abcdefABCDEF" for char in digest
+        ):
+            raise CatalogError(f"component {record['id']} source {source_id} needs SHA-256")
     technical = record.get("technical", {})
     if not isinstance(technical, dict):
         raise CatalogError(f"component {record['id']} technical must be an object")
@@ -92,6 +116,11 @@ def validate_record(record: Any) -> dict[str, Any]:
             raise CatalogError(f"component {record['id']} technical.{name} needs source_ref")
         if "conditions" not in measurement:
             raise CatalogError(f"component {record['id']} technical.{name} needs conditions")
+        reference = measurement["source_ref"].casefold()
+        if not any(reference == source_id or reference.startswith(source_id + ":") for source_id in source_ids):
+            raise CatalogError(
+                f"component {record['id']} technical.{name} references an unknown source"
+            )
     if technical and not sources:
         raise CatalogError(f"component {record['id']} has technical data without provenance sources")
     vendor = record.get("vendor", {})
@@ -389,6 +418,152 @@ def add_personal(cache: Path, source: Path) -> str:
     return f"componente personale salvato: {record['id']}"
 
 
+def source_cache_path(cache: Path, digest: str) -> Path:
+    normalized = digest.casefold()
+    return cache / "source-documents" / normalized[:2] / f"{normalized}.pdf"
+
+
+def resolve_project_source(project: Path, relative: str) -> Path:
+    candidate = (project / relative).resolve()
+    try:
+        candidate.relative_to(project)
+    except ValueError as exc:
+        raise CatalogError(f"source path escapes project: {relative}") from exc
+    return candidate
+
+
+def prepare_project_records(
+    cache: Path, project: Path, source: Path
+) -> tuple[list[dict[str, Any]], list[tuple[Path, Path]]]:
+    project = project.expanduser().resolve()
+    payload = load_json(source.expanduser().resolve())
+    if payload.get("schema_version") != SCHEMA_VERSION:
+        raise CatalogError(f"unsupported recovery schema: {payload.get('schema_version')!r}")
+    raw_records = payload.get("components")
+    if not isinstance(raw_records, list) or not raw_records:
+        raise CatalogError("project recovery file needs a non-empty components list")
+    records: list[dict[str, Any]] = []
+    copies: dict[str, tuple[Path, Path]] = {}
+    seen: set[str] = set()
+    for raw_record in raw_records:
+        record = validate_record(raw_record)
+        key = record["id"].casefold()
+        if key in seen:
+            raise CatalogError(f"duplicate component id in recovery file: {record['id']}")
+        seen.add(key)
+        normalized = json.loads(json.dumps(record))
+        for evidence in normalized["sources"]:
+            relative = evidence.pop("project_path", None)
+            if relative is None:
+                continue
+            if not isinstance(relative, str) or not relative.strip():
+                raise CatalogError(f"component {record['id']} has invalid project_path")
+            source_path = resolve_project_source(project, relative)
+            if not source_path.is_file():
+                raise CatalogError(f"component {record['id']} source missing: {relative}")
+            with source_path.open("rb") as stream:
+                header = stream.read(5)
+            if source_path.stat().st_size < 5 or header != b"%PDF-":
+                raise CatalogError(f"component {record['id']} source is not a PDF: {relative}")
+            actual = sha256_file(source_path)
+            expected = evidence["sha256"].casefold()
+            if actual != expected:
+                raise CatalogError(
+                    f"component {record['id']} source SHA-256 mismatch: {relative}"
+                )
+            destination = source_cache_path(cache, expected)
+            copies[expected] = (source_path, destination)
+            evidence["cached_sha256"] = expected
+        records.append(normalized)
+        if normalized.get("verification", {}).get("status") not in {
+            "datasheet-reviewed", "prototype-validated"
+        }:
+            raise CatalogError(f"component is not reviewed: {record['id']}")
+    return records, list(copies.values())
+
+
+def ingest_project(cache: Path, project: Path, source: Path, *, replace: bool = False) -> str:
+    """Atomically recover reviewed project records and their hash-bound PDFs."""
+    ensure_bootstrap(cache)
+    project = project.expanduser().resolve()
+    records, copies = prepare_project_records(cache, project, source)
+    connection = sqlite3.connect(cache / "personal.sqlite3")
+    temporary_files: list[Path] = []
+    installed_files: list[Path] = []
+    inserted = 0
+    unchanged = 0
+    try:
+        for source_path, destination in copies:
+            if destination.is_file():
+                if sha256_file(destination) != destination.stem:
+                    raise CatalogError(f"cached source has invalid content: {destination}")
+                continue
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            fd, temporary_name = tempfile.mkstemp(
+                prefix=destination.name + ".", suffix=".tmp", dir=destination.parent
+            )
+            os.close(fd)
+            temporary = Path(temporary_name)
+            shutil.copyfile(source_path, temporary)
+            if sha256_file(temporary) != destination.stem:
+                raise CatalogError(f"cached source copy failed verification: {source_path}")
+            temporary_files.append(temporary)
+        connection.execute("BEGIN IMMEDIATE")
+        for record in records:
+            encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            row = connection.execute(
+                "SELECT record_json FROM components WHERE id = ?", (record["id"],)
+            ).fetchone()
+            if row is not None and row[0] == encoded:
+                unchanged += 1
+                continue
+            if row is not None and not replace:
+                raise CatalogError(
+                    f"personal component already differs: {record['id']} (use --replace after review)"
+                )
+            connection.execute(
+                "INSERT OR REPLACE INTO components(id, manufacturer, mpn, record_json, updated_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (record["id"], record["manufacturer"], record["mpn"], encoded, utc_now()),
+            )
+            inserted += 1
+        for temporary, (_, destination) in zip(temporary_files, [item for item in copies if not item[1].is_file()]):
+            os.replace(temporary, destination)
+            installed_files.append(destination)
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        for path in temporary_files:
+            path.unlink(missing_ok=True)
+        for path in installed_files:
+            path.unlink(missing_ok=True)
+        raise
+    finally:
+        connection.close()
+    return (
+        f"recuperati {len(records)} record ({inserted} salvati, {unchanged} invariati) e "
+        f"{len(copies)} PDF verificati"
+    )
+
+
+def cached_sources(cache: Path, identifier: str) -> dict[str, Any]:
+    matches = query_records(cache, identifier, 20)
+    record = next((item for item in matches if item["id"].casefold() == identifier.casefold()), None)
+    if record is None:
+        raise CatalogError(f"component not found: {identifier}")
+    output = []
+    for source in record.get("sources", []):
+        digest = str(source.get("cached_sha256", source.get("sha256", ""))).casefold()
+        path = source_cache_path(cache, digest) if len(digest) == 64 else None
+        output.append({
+            "id": source.get("id"),
+            "sha256": digest,
+            "available": bool(path and path.is_file() and sha256_file(path) == digest),
+            "path": str(path) if path and path.is_file() else None,
+        })
+    return {"component_id": record["id"], "sources": output}
+
+
 def export_records(cache: Path, project: Path, identifiers: list[str]) -> str:
     if not identifiers:
         raise CatalogError("at least one --id is required")
@@ -423,7 +598,15 @@ def status(cache: Path) -> dict[str, Any]:
     finally:
         public_connection.close()
         personal_connection.close()
-    state.update({"cache_dir": str(cache), "public_components": public_count, "personal_components": personal_count})
+    source_root = cache / "source-documents"
+    source_files = list(source_root.glob("*/*.pdf")) if source_root.is_dir() else []
+    state.update({
+        "cache_dir": str(cache),
+        "public_components": public_count,
+        "personal_components": personal_count,
+        "cached_source_documents": len(source_files),
+        "cached_source_bytes": sum(path.stat().st_size for path in source_files),
+    })
     return state
 
 
@@ -440,6 +623,14 @@ def main() -> int:
     query.add_argument("--limit", type=int, default=10)
     add = commands.add_parser("add", help="Add or replace one verified personal component JSON record")
     add.add_argument("record", type=Path)
+    ingest = commands.add_parser(
+        "ingest-project", help="Recover reviewed project records and hash-bound PDF sources"
+    )
+    ingest.add_argument("--project", type=Path, required=True)
+    ingest.add_argument("--records", type=Path, required=True)
+    ingest.add_argument("--replace", action="store_true")
+    sources = commands.add_parser("sources", help="Locate verified cached PDFs for one exact component id")
+    sources.add_argument("--id", required=True)
     export = commands.add_parser("export", help="Promote selected records into a PCB project")
     export.add_argument("--project", type=Path, required=True)
     export.add_argument("--id", action="append", default=[])
@@ -465,6 +656,12 @@ def main() -> int:
             return 0
         if args.command == "add":
             print(add_personal(cache, args.record))
+            return 0
+        if args.command == "ingest-project":
+            print(ingest_project(cache, args.project, args.records, replace=args.replace))
+            return 0
+        if args.command == "sources":
+            print(json.dumps(cached_sources(cache, args.id), indent=2, ensure_ascii=False, sort_keys=True))
             return 0
         if args.command == "export":
             print(export_records(cache, args.project, args.id))

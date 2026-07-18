@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -109,6 +110,70 @@ class ComponentCatalogTests(unittest.TestCase):
         del record["technical"]["collector_voltage"]["conditions"]
         with self.assertRaises(CATALOG.CatalogError):
             CATALOG.validate_record(record)
+
+    def test_project_ingest_recovers_records_and_hash_bound_pdf(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "cache"
+            project = root / "project"
+            pdf = project / "docs" / "sources" / "official" / "part.pdf"
+            pdf.parent.mkdir(parents=True)
+            pdf.write_bytes(b"%PDF-1.4\nreviewed fixture\n")
+            record = component("example:recovered", "RECOVERED")
+            record["sources"][0]["sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
+            record["sources"][0]["project_path"] = "docs/sources/official/part.pdf"
+            batch = project / "docs" / "component-catalog" / "recovered.json"
+            batch.parent.mkdir(parents=True)
+            batch.write_text(json.dumps({"schema_version": 1, "components": [record]}), encoding="utf-8")
+
+            message = CATALOG.ingest_project(cache, project, batch)
+
+            self.assertIn("1 salvati", message)
+            self.assertEqual(CATALOG.status(cache)["personal_components"], 1)
+            self.assertEqual(CATALOG.status(cache)["cached_source_documents"], 1)
+            recovered = CATALOG.query_records(cache, "RECOVERED", 5)[0]
+            self.assertNotIn("project_path", recovered["sources"][0])
+            located = CATALOG.cached_sources(cache, "example:recovered")
+            self.assertTrue(located["sources"][0]["available"])
+
+    def test_project_ingest_hash_failure_leaves_catalog_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "cache"
+            project = root / "project"
+            pdf = project / "docs" / "part.pdf"
+            pdf.parent.mkdir(parents=True)
+            pdf.write_bytes(b"%PDF-1.4\nwrong hash\n")
+            record = component("example:bad-recovery", "BAD-RECOVERY")
+            record["sources"][0]["project_path"] = "docs/part.pdf"
+            batch = project / "batch.json"
+            batch.write_text(json.dumps({"schema_version": 1, "components": [record]}), encoding="utf-8")
+
+            with self.assertRaises(CATALOG.CatalogError):
+                CATALOG.ingest_project(cache, project, batch)
+
+            self.assertEqual(CATALOG.status(cache)["personal_components"], 0)
+            self.assertEqual(CATALOG.status(cache)["cached_source_documents"], 0)
+
+    def test_project_ingest_does_not_silently_replace_different_record(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "cache"
+            project = root / "project"
+            pdf = project / "docs" / "part.pdf"
+            pdf.parent.mkdir(parents=True)
+            pdf.write_bytes(b"%PDF-1.4\nconflict fixture\n")
+            record = component("example:conflict", "CONFLICT")
+            record["sources"][0]["sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
+            record["sources"][0]["project_path"] = "docs/part.pdf"
+            batch = project / "batch.json"
+            batch.write_text(json.dumps({"schema_version": 1, "components": [record]}), encoding="utf-8")
+            CATALOG.ingest_project(cache, project, batch)
+            record["description"] = "different reviewed interpretation"
+            batch.write_text(json.dumps({"schema_version": 1, "components": [record]}), encoding="utf-8")
+
+            with self.assertRaises(CATALOG.CatalogError):
+                CATALOG.ingest_project(cache, project, batch)
 
     def test_publisher_accepts_reviewed_record_on_registered_manufacturer_domain(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

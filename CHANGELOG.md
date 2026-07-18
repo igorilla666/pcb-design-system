@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0 — Persistent reviewed component evidence
+
+- Reviewed project component records can be ingested atomically into the
+  per-user catalog instead of being lost at the end of a design run.
+- Official PDFs are verified against their recorded SHA-256 and retained once
+  in a content-addressed local cache; future runs can locate them without a new
+  download or full-document extraction.
+- Recovery refuses missing, non-PDF, hash-mismatched and conflicting records,
+  and reports component/source counts in catalog status.
+
 ## 3.0.0 — Evidence-bound schematic synthesis
 
 - The approved human brief is a hashed input; freeze requirements and operating
