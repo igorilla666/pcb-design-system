@@ -8,6 +8,8 @@
   the exact declared KiCad major; neither `curl` nor `wget` is required.
 - Project-local catalog tools now resolve their bootstrap data correctly from
   both the framework checkout and initialized-project layouts.
+- Framework test output is compact by default, and process guidance forbids
+  using LLMs for deterministic tests or feeding raw transcripts into later runs.
 
 ## 3.3.1 — Pre-synthesis reference-design authorization
 

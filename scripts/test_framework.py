@@ -31,11 +31,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=[*SUITES, "all"], action="append", help="May be repeated; defaults to all")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "build" / "framework-test")
+    parser.add_argument("--verbose", action="store_true", help="Print every test name; default output is compact")
     args = parser.parse_args()
     selected = args.suite or ["all"]
     names = list(SUITES) if "all" in selected else selected
     files = [item for name in names for item in SUITES[name]]
-    result = unittest.TextTestRunner(verbosity=2).run(load_suite(files))
+    result = unittest.TextTestRunner(verbosity=2 if args.verbose else 1).run(load_suite(files))
     report_dir = args.report_dir.expanduser().resolve()
     report_dir.mkdir(parents=True, exist_ok=True)
     report = report_dir / "summary.txt"

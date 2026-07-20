@@ -262,6 +262,12 @@ validates only repository records and portability; it is never electrical proof.
 
 ## Improve the system
 
+Use deterministic tests for framework changes; never launch an LLM to run unit
+tests, preflight, hashes, diffs, ERC/DRC, or report generation. Run focused tests
+during editing and the full suite only once before commit. Keep raw agent
+transcripts out of later prompts; use compact state, summaries, and final
+responses instead.
+
 At project milestones, review `docs/LESSONS.md`. Promote a lesson into this skill
 or its references when it is reusable across projects, especially after a repeat
 failure or a successful preventive check. Increment `VERSION` for material process
