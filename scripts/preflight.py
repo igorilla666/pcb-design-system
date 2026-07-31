@@ -150,6 +150,17 @@ def check_kicad(root: Path, explicit: Path | None, required: bool) -> Check:
     return passed("kicad", f"KiCad {major}: {cli}")
 
 
+def check_agent_launcher(explicit: Path | None) -> Check:
+    if explicit is None:
+        return skipped("agent-launcher", "not requested by this launcher")
+    launcher = explicit.expanduser().resolve()
+    if not launcher.is_file():
+        return failed("agent-launcher", f"Codex launcher does not exist: {launcher}")
+    if os.name != "nt" and not os.access(launcher, os.X_OK):
+        return failed("agent-launcher", f"Codex launcher is not executable: {launcher}")
+    return passed("agent-launcher", str(launcher))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", nargs="?", type=Path, default=Path("."))
@@ -159,14 +170,25 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=5.0, help="Per-URL network timeout in seconds")
     parser.add_argument("--require-kicad", action="store_true", help="Fail unless the declared KiCad major is available")
     parser.add_argument("--kicad-cli", type=Path, help="Explicit kicad-cli candidate")
+    parser.add_argument("--agent-launcher", type=Path, help="Codex/agent launcher required by the calling program")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable results")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
     root = args.project.expanduser().resolve()
+    required = ["Python 3.10+", "Git con identita e metadati scrivibili", "catalogo componenti locale"]
+    if args.require_network:
+        required.append("accesso HTTPS alle fonti richieste")
+    if args.require_kicad:
+        required.append("kicad-cli della major dichiarata")
+    if args.agent_launcher:
+        required.append("launcher Codex eseguibile")
+    if not args.json:
+        print("Required tools before the program can start: " + "; ".join(required))
     checks = [check_python(), check_worktree(root), check_git(root), check_catalog(root, args.cache_dir)]
     checks.extend(check_network(args.network_url, args.timeout, args.require_network))
     checks.append(check_kicad(root, args.kicad_cli, args.require_kicad))
+    checks.append(check_agent_launcher(args.agent_launcher))
     ok = all(item.status != "FAIL" for item in checks)
     if args.json:
         print(json.dumps({"status": "PASS" if ok else "FAIL", "checks": [asdict(item) for item in checks]}, indent=2))
@@ -174,6 +196,9 @@ def main() -> int:
         print(f"PCB environment preflight: {'PASS' if ok else 'FAIL'}")
         for item in checks:
             print(f"- {item.name}: {item.status} - {item.detail}")
+        if not ok:
+            print("USER ACTION REQUIRED: install or configure every failed requirement, then rerun preflight.")
+            print("The program and every LLM phase must remain stopped until PASS.")
     return 0 if ok else 1
 
 

@@ -10,6 +10,11 @@
   both the framework checkout and initialized-project layouts.
 - Framework test output is compact by default, and process guidance forbids
   using LLMs for deterministic tests or feeding raw transcripts into later runs.
+- Preflight is now exclusively launcher/runner-owned: it lists required tools,
+  asks the user to install missing requirements, and blocks agent creation on
+  FAIL. Project agents are forbidden from rerunning or overriding it.
+- Calling programs can pass the exact agent launcher to preflight, preventing a
+  missing or non-executable Codex CLI from failing after the environment gate.
 
 ## 3.3.1 — Pre-synthesis reference-design authorization
 

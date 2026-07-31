@@ -52,6 +52,11 @@ class PreflightTests(unittest.TestCase):
         result = preflight.check_kicad(Path.cwd(), None, required=False)
         self.assertEqual(result.status, "SKIP")
 
+    def test_missing_agent_launcher_fails(self) -> None:
+        result = preflight.check_agent_launcher(Path("definitely-missing-codex-launcher"))
+        self.assertEqual(result.status, "FAIL")
+        self.assertIn("does not exist", result.detail)
+
     def test_cli_core_preflight_passes_on_initialized_project(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
@@ -95,6 +100,7 @@ class PreflightTests(unittest.TestCase):
             self.assertEqual(statuses["catalog"], "PASS")
             self.assertEqual(statuses["network"], "SKIP")
             self.assertEqual(statuses["kicad"], "SKIP")
+            self.assertEqual(statuses["agent-launcher"], "SKIP")
 
 
 if __name__ == "__main__":

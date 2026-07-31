@@ -79,7 +79,8 @@ See [`SKILL.md`](SKILL.md) for the workflow and
 
 ## Environment preflight
 
-Before an agent begins expensive work, run the project-local preflight:
+Before creating any agent process, the launcher or deterministic runner must run
+the project-local preflight directly, without an LLM:
 
 ```bash
 python tools/pcb_design/preflight.py .
@@ -92,11 +93,16 @@ actual source domain; before any KiCad operation, require the declared major:
 ```bash
 python tools/pcb_design/preflight.py . \
   --require-network --network-url https://www.microchip.com/ \
-  --require-kicad
+  --require-kicad \
+  --agent-launcher /percorso/a/codex
 ```
 
 The HTTPS probe uses Python itself, so neither `curl` nor `wget` is required.
 Any FAIL blocks that phase before an LLM starts research or generation.
+The output asks the user to install or configure every failed requirement. An
+agent must never execute, repeat, or override this check.
+When supplied, `--agent-launcher` also verifies that the exact Codex executable
+the calling program will start exists and is executable.
 
 ## Component catalog
 

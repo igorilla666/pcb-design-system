@@ -39,10 +39,11 @@ Use `init_project.py` only for local/offline initialization.
 For an existing project:
 
 1. Locate the repository root.
-2. Run `python tools/pcb_design/preflight.py .`. Add `--require-network` before
-   online source discovery and `--require-kicad` before KiCad work. Stop the
-   phase immediately on FAIL.
-3. Read `AGENTS.md` when present.
+2. Require an external deterministic `preflight.py` PASS produced before the
+   agent process starts. The agent must never run or repeat preflight. If the
+   external runner reports FAIL, no LLM may start; return installation and
+   configuration actions directly to the user.
+3. Read `AGENTS.md` when present only after that external PASS.
 4. Read `docs/PROJECT_STATE.md`.
 5. Read the latest entries in `docs/PROJECT_LOG.md`.
 6. Read applicable files in `docs/decisions/`.
